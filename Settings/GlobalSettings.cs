@@ -13,6 +13,9 @@ namespace SQLIndexManager {
     [XmlElement]
     public List<Host> Hosts = new List<Host>();
 
+    [XmlElement]
+    public UpdateInfo Update = new UpdateInfo();
+
   }
 
 }

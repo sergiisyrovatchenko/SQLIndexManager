@@ -85,6 +85,7 @@
     <Reference Include="System.Core" />
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="System.Data" />
+    <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
@@ -96,6 +97,7 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Common\Output.cs" />
+    <Compile Include="Common\UpdateCheck.cs" />
     <Compile Include="Common\ThreadWorker.cs">
       <SubType>Component</SubType>
     </Compile>

@@ -39,6 +39,8 @@ namespace SQLIndexManager {
 
         UserLookAndFeel.Default.SetSkinStyle("Office 2016 Dark");
 
+        UpdateCheck.Start();
+
         SplashScreenManager.ShowForm(typeof(SplashScreenBox));
         var mainBox = new MainBox();
         SplashScreenManager.CloseForm();

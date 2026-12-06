@@ -38,7 +38,34 @@ namespace SQLIndexManager {
       popupIndexOperation.DataSource = Enum.GetValues(typeof(IndexOp)).Cast<IndexOp>().ToList();
 
       RestoreLayout();
+      ShowUpdate();
     }
+
+    #region Update Check
+
+    // A newer release (UpdateCheck, once per process): offered at the right end of the status bar, a click opens its page
+    private async void ShowUpdate() {
+      UpdateCheck.Release release = await UpdateCheck.Available;
+      if (release == null || IsDisposed) return;
+
+      buttonUpdate.Caption = $"Version {release.Version} is available";
+      buttonUpdate.Hint = release.Url;
+      buttonUpdate.Tag = release.Url;
+      buttonUpdate.Visibility = BarItemVisibility.Always;
+    }
+
+    private void ButtonUpdateClick(object sender, ItemClickEventArgs e) {
+      if (buttonUpdate.Tag is string url && UpdateCheck.IsReleasePage(url)) {
+        try {
+          Process.Start(url);
+        }
+        catch (Exception ex) {
+          Utils.ShowErrorFrom(ex);
+        }
+      }
+    }
+
+    #endregion
     
     #region Save/Restore Layout
 

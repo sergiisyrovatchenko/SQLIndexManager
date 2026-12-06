@@ -36,6 +36,8 @@ namespace SQLIndexManager {
       set => Instance.Hosts = value;
     }
 
+    public static UpdateInfo Update => Instance.Update ?? (Instance.Update = new UpdateInfo());
+
     public static Options Options {
       get => Instance.Options;
       set => Instance.Options = value;
