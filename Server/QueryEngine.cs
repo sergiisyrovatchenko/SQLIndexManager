@@ -9,45 +9,71 @@ namespace SQLIndexManager {
 
   public static class QueryEngine {
 
+    private static SqlCommand CreateCommand(string query, SqlConnection connection) {
+      return new SqlCommand(query, connection) { CommandTimeout = Settings.Options.CommandTimeout };
+    }
+
+    private static T Get<T>(this SqlDataReader reader, int ordinal) {
+      return (T)reader.GetValue(ordinal);
+    }
+
+    private static T? GetNullable<T>(this SqlDataReader reader, int ordinal) where T : struct {
+      return reader.IsDBNull(ordinal) ? (T?)null : (T)reader.GetValue(ordinal);
+    }
+
+    private static string GetNullableString(this SqlDataReader reader, int ordinal) {
+      return reader.IsDBNull(ordinal) ? null : (string)reader.GetValue(ordinal);
+    }
+
     public static List<Database> GetDatabases(SqlConnection connection) {
-      SqlCommand cmd = new SqlCommand(Query.DatabaseList, connection) { CommandTimeout = Settings.Options.CommandTimeout };
-
-      SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-      DataSet data = new DataSet();
-      adapter.Fill(data);
-
       List<Database> dbs = new List<Database>();
-      foreach (DataRow r in data.Tables[0].Rows) {
-        dbs.Add(
-          new Database {
-            DatabaseId    = r.Field<int>(Resources.DatabaseId),
-            DatabaseName  = r.Field<string>(Resources.DatabaseName),
-            RecoveryModel = r.Field<string>(Resources.RecoveryModel),
-            LogReuseWait  = r.Field<string>(Resources.LogReuseWait),
-            CreateDate    = r.Field<DateTime>(Resources.CreateDate)
-          }
-        );
+
+      using (SqlCommand cmd = CreateCommand(Query.DatabaseList, connection))
+      using (SqlDataReader r = cmd.ExecuteReader()) {
+        int databaseId    = r.GetOrdinal(Resources.DatabaseId);
+        int databaseName  = r.GetOrdinal(Resources.DatabaseName);
+        int recoveryModel = r.GetOrdinal(Resources.RecoveryModel);
+        int logReuseWait  = r.GetOrdinal(Resources.LogReuseWait);
+        int createDate    = r.GetOrdinal(Resources.CreateDate);
+
+        while (r.Read()) {
+          dbs.Add(
+            new Database {
+              DatabaseId    = r.Get<int>(databaseId),
+              DatabaseName  = r.GetNullableString(databaseName),
+              RecoveryModel = r.GetNullableString(recoveryModel),
+              LogReuseWait  = r.GetNullableString(logReuseWait),
+              CreateDate    = r.Get<DateTime>(createDate)
+            }
+          );
+        }
       }
 
       return dbs;
     }
 
     public static List<Database> RefreshDatabaseSize(SqlConnection connection, List<Database> dbs) {
-      SqlCommand cmd = new SqlCommand(Query.DatabaseSizeList, connection) { CommandTimeout = Settings.Options.CommandTimeout };
+      Dictionary<int, Database> dbById = new Dictionary<int, Database>();
+      foreach (Database db in dbs) {
+        if (!dbById.ContainsKey(db.DatabaseId))
+          dbById.Add(db.DatabaseId, db);
+      }
 
-      SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-      DataSet data = new DataSet();
-      adapter.Fill(data);
+      using (SqlCommand cmd = CreateCommand(Query.DatabaseSizeList, connection))
+      using (SqlDataReader r = cmd.ExecuteReader()) {
+        int databaseId   = r.GetOrdinal(Resources.DatabaseId);
+        int dataSize     = r.GetOrdinal(Resources.DataSize);
+        int dataUsedSize = r.GetOrdinal(Resources.DataUsedSize);
+        int logSize      = r.GetOrdinal(Resources.LogSize);
+        int logUsedSize  = r.GetOrdinal(Resources.LogUsedSize);
 
-      foreach (DataRow r in data.Tables[0].Rows) {
-        int databaseId = r.Field<int>(Resources.DatabaseId);
-        Database db = dbs.FirstOrDefault(_ => _.DatabaseId == databaseId);
-
-        if (db != null) {
-          db.DataSize     = r.Field<long?>(Resources.DataSize) ?? 0;
-          db.DataUsedSize = r.Field<long?>(Resources.DataUsedSize) ?? 0;
-          db.LogSize      = r.Field<long?>(Resources.LogSize) ?? 0;
-          db.LogUsedSize  = r.Field<long?>(Resources.LogUsedSize) ?? 0;
+        while (r.Read()) {
+          if (dbById.TryGetValue(r.Get<int>(databaseId), out Database db)) {
+            db.DataSize     = r.GetNullable<long>(dataSize) ?? 0;
+            db.DataUsedSize = r.GetNullable<long>(dataUsedSize) ?? 0;
+            db.LogSize      = r.GetNullable<long>(logSize) ?? 0;
+            db.LogUsedSize  = r.GetNullable<long>(logUsedSize) ?? 0;
+          }
         }
       }
 
@@ -58,19 +84,16 @@ namespace SQLIndexManager {
       List<DiskInfo> di = new List<DiskInfo>();
 
       if (!Settings.ServerInfo.IsAzure && Settings.ServerInfo.IsSysAdmin) {
-        SqlCommand cmd = new SqlCommand(Query.DiskInfo, connection) { CommandTimeout = Settings.Options.CommandTimeout };
-
-        SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-        DataSet data = new DataSet();
-        adapter.Fill(data);
-
-        foreach (DataRow _ in data.Tables[0].Rows) {
-          di.Add(
-            new DiskInfo {
-              Drive = _.Field<string>(0),
-              FreeSpace = _.Field<int>(1)
-            }
-          );
+        using (SqlCommand cmd = CreateCommand(Query.DiskInfo, connection))
+        using (SqlDataReader r = cmd.ExecuteReader()) {
+          while (r.Read()) {
+            di.Add(
+              new DiskInfo {
+                Drive = r.GetNullableString(0),
+                FreeSpace = r.Get<int>(1)
+              }
+            );
+          }
         }
       }
 
@@ -78,22 +101,20 @@ namespace SQLIndexManager {
     }
 
     public static ServerInfo GetServerInfo(SqlConnection connection) {
-      DataSet data = new DataSet();
+      using (SqlCommand cmd = CreateCommand(Query.ServerInfo, connection))
+      using (SqlDataReader r = cmd.ExecuteReader()) {
+        if (!r.Read())
+          throw new InvalidOperationException("Server info is not available");
 
-      SqlCommand cmd = new SqlCommand(Query.ServerInfo, connection) { CommandTimeout = Settings.Options.CommandTimeout };
+        string serverName = r.GetNullableString(r.GetOrdinal(Resources.ServerName));
+        string productLevel = r.GetNullableString(r.GetOrdinal(Resources.ProductLevel));
+        string productUpdateLevel = r.GetNullableString(r.GetOrdinal(Resources.ProductUpdateLevel));
+        string edition = r.GetNullableString(r.GetOrdinal(Resources.Edition));
+        string serverVersion = r.GetNullableString(r.GetOrdinal(Resources.ServerVersion));
+        bool isSysAdmin = r.GetNullable<bool>(r.GetOrdinal(Resources.IsSysAdmin)) ?? false;
 
-      SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-      adapter.Fill(data);
-      DataRow row = data.Tables[0].Rows[0];
-
-      string serverName = row.Field<string>(Resources.ServerName);
-      string productLevel = row.Field<string>(Resources.ProductLevel);
-      string productUpdateLevel = row.Field<string>(Resources.ProductUpdateLevel);
-      string edition = row.Field<string>(Resources.Edition);
-      string serverVersion = row.Field<string>(Resources.ServerVersion);
-      bool isSysAdmin = row.Field<bool?>(Resources.IsSysAdmin) ?? false;
-
-      return new ServerInfo(serverName, productLevel, productUpdateLevel, edition, serverVersion, isSysAdmin);
+        return new ServerInfo(serverName, productLevel, productUpdateLevel, edition, serverVersion, isSysAdmin);
+      }
     }
 
     public static List<Index> GetIndexes(SqlConnection connection) {
@@ -168,190 +189,312 @@ namespace SQLIndexManager {
                                     string.Join(", ", it), excludeList, indexQuery, lob,
                                     indexStats, ignoreReadOnlyFL, ignorePermissions, includeList, ignoreHeapWithCompression, statsInfo);
 
-        SqlCommand cmd = new SqlCommand(query, connection) { CommandTimeout = Settings.Options.CommandTimeout };
+        using (SqlCommand cmd = CreateCommand(query, connection)) {
+          cmd.Parameters.Add(new SqlParameter("@Fragmentation",   SqlDbType.Float)         { Value = threshold });
+          cmd.Parameters.Add(new SqlParameter("@MinIndexSize",    SqlDbType.BigInt)        { Value = Settings.Options.MinIndexSize.PageSize() });
+          cmd.Parameters.Add(new SqlParameter("@MaxIndexSize",    SqlDbType.BigInt)        { Value = Settings.Options.MaxIndexSize.PageSize() });
+          cmd.Parameters.Add(new SqlParameter("@PreDescribeSize", SqlDbType.BigInt)        { Value = Settings.Options.PreDescribeSize.PageSize() });
+          cmd.Parameters.Add(new SqlParameter("@ScanMode",        SqlDbType.NVarChar, 100) { Value = Settings.Options.ScanMode });
 
-        cmd.Parameters.Add(new SqlParameter("@Fragmentation",   SqlDbType.Float)         { Value = threshold });
-        cmd.Parameters.Add(new SqlParameter("@MinIndexSize",    SqlDbType.BigInt)        { Value = Settings.Options.MinIndexSize.PageSize() });
-        cmd.Parameters.Add(new SqlParameter("@MaxIndexSize",    SqlDbType.BigInt)        { Value = Settings.Options.MaxIndexSize.PageSize() });
-        cmd.Parameters.Add(new SqlParameter("@PreDescribeSize", SqlDbType.BigInt)        { Value = Settings.Options.PreDescribeSize.PageSize() });
-        cmd.Parameters.Add(new SqlParameter("@ScanMode",        SqlDbType.NVarChar, 100) { Value = Settings.Options.ScanMode });
+          using (SqlDataReader r = cmd.ExecuteReader()) {
+            int oIndexType        = r.GetOrdinal(Resources.IndexType);
+            int oIsLobLegacy      = r.GetOrdinal(Resources.IsLobLegacy);
+            int oIsLob            = r.GetOrdinal(Resources.IsLob);
+            int oLastWrite        = r.GetOrdinal(Resources.LastWrite);
+            int oLastRead         = r.GetOrdinal(Resources.LastRead);
+            int oObjectId         = r.GetOrdinal(Resources.ObjectID);
+            int oIndexId          = r.GetOrdinal(Resources.IndexID);
+            int oIndexName        = r.GetOrdinal(Resources.IndexName);
+            int oObjectName       = r.GetOrdinal(Resources.ObjectName);
+            int oSchemaName       = r.GetOrdinal(Resources.SchemaName);
+            int oPagesCount       = r.GetOrdinal(Resources.PagesCount);
+            int oUnusedPagesCount = r.GetOrdinal(Resources.UnusedPagesCount);
+            int oPartitionNumber  = r.GetOrdinal(Resources.PartitionNumber);
+            int oRowsCount        = r.GetOrdinal(Resources.RowsCount);
+            int oFileGroupName    = r.GetOrdinal(Resources.FileGroupName);
+            int oIsPartitioned    = r.GetOrdinal(Resources.IsPartitioned);
+            int oIsUnique         = r.GetOrdinal(Resources.IsUnique);
+            int oIsPK             = r.GetOrdinal(Resources.IsPK);
+            int oIsFiltered       = r.GetOrdinal(Resources.IsFiltered);
+            int oFillFactor       = r.GetOrdinal(Resources.FillFactor);
+            int oIndexStats       = r.GetOrdinal(Resources.IndexStats);
+            int oTotalUpdates     = r.GetOrdinal(Resources.TotalUpdates);
+            int oTotalSeeks       = r.GetOrdinal(Resources.TotalSeeks);
+            int oTotalScans       = r.GetOrdinal(Resources.TotalScans);
+            int oTotalLookups     = r.GetOrdinal(Resources.TotalLookups);
+            int oCreateDate       = r.GetOrdinal(Resources.CreateDate);
+            int oModifyDate       = r.GetOrdinal(Resources.ModifyDate);
+            int oDataCompression  = r.GetOrdinal(Resources.DataCompression);
+            int oFragmentation    = r.GetOrdinal(Resources.Fragmentation);
+            int oPageSpaceUsed    = r.GetOrdinal(Resources.PageSpaceUsed);
+            int oIsTable          = r.GetOrdinal(Resources.IsTable);
+            int oIsFKs            = r.GetOrdinal(Resources.IsFKs);
+            int oIsAllowPageLocks = r.GetOrdinal(Resources.IsAllowPageLocks);
+            int oIsSparse         = r.GetOrdinal(Resources.IsSparse);
+            int oIndexColumns     = r.GetOrdinal(Resources.IndexColumns);
+            int oIncludedColumns  = r.GetOrdinal(Resources.IncludedColumns);
+            int oIsNoRecompute    = r.GetOrdinal(Resources.IsNoRecompute);
+            int oStatsSampled     = r.GetOrdinal(Resources.StatsSampled);
+            int oRowsSampled      = r.GetOrdinal(Resources.RowsSampled);
 
-        SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-        DataSet data = new DataSet();
-        adapter.Fill(data);
+            string databaseName = connection.Database;
+            bool isOnlineRebuildAvailable = Settings.ServerInfo.IsOnlineRebuildAvailable;
+            bool isCompressionAvailable = Settings.ServerInfo.IsCompressionAvailable;
+            int majorVersion = Settings.ServerInfo.MajorVersion;
 
-        foreach (DataRow _ in data.Tables[0].AsEnumerable()) {
+            while (r.Read()) {
+              IndexType indexType = (IndexType)r.Get<byte>(oIndexType);
+              bool isOnlineRebuild = isOnlineRebuildAvailable;
 
-          IndexType indexType = (IndexType)_.Field<byte>(Resources.IndexType);
-          bool isOnlineRebuild = Settings.ServerInfo.IsOnlineRebuildAvailable;
-
-          if (isOnlineRebuild) {
-            if (
-                 _.Field<bool>(Resources.IsLobLegacy)
-              ||
-                 indexType == IndexType.CLUSTERED_COLUMNSTORE
-              ||
-                 indexType == IndexType.NONCLUSTERED_COLUMNSTORE
-            ) {
-              isOnlineRebuild = false;
-            }
-            else {
-              isOnlineRebuild =
-                     Settings.ServerInfo.MajorVersion > ServerVersion.Sql2008
+              if (isOnlineRebuild) {
+                if (
+                     r.Get<bool>(oIsLobLegacy)
                   ||
-                     (Settings.ServerInfo.MajorVersion == ServerVersion.Sql2008 && !_.Field<bool>(Resources.IsLob));
+                     indexType == IndexType.CLUSTERED_COLUMNSTORE
+                  ||
+                     indexType == IndexType.NONCLUSTERED_COLUMNSTORE
+                ) {
+                  isOnlineRebuild = false;
+                }
+                else {
+                  isOnlineRebuild =
+                         majorVersion > ServerVersion.Sql2008
+                      ||
+                         (majorVersion == ServerVersion.Sql2008 && !r.Get<bool>(oIsLob));
+                }
+              }
+
+              DateTime? lastWrite = r.GetNullable<DateTime>(oLastWrite);
+              DateTime? lastRead = r.GetNullable<DateTime>(oLastRead);
+
+              Index index = new Index {
+                DatabaseName         = databaseName,
+                ObjectId             = r.Get<int>(oObjectId),
+                IndexId              = r.Get<int>(oIndexId),
+                IndexName            = r.GetNullableString(oIndexName),
+                ObjectName           = r.GetNullableString(oObjectName),
+                SchemaName           = r.GetNullableString(oSchemaName),
+                PagesCount           = r.Get<long>(oPagesCount),
+                UnusedPagesCount     = r.Get<long>(oUnusedPagesCount),
+                PartitionNumber      = r.Get<int>(oPartitionNumber),
+                RowsCount            = r.Get<long>(oRowsCount),
+                FileGroupName        = r.GetNullableString(oFileGroupName),
+                IndexType            = indexType,
+                IsPartitioned        = r.Get<bool>(oIsPartitioned),
+                IsUnique             = r.Get<bool>(oIsUnique),
+                IsPK                 = r.Get<bool>(oIsPK),
+                IsFiltered           = r.Get<bool>(oIsFiltered),
+                FillFactor           = r.Get<int>(oFillFactor),
+                IndexStats           = r.GetNullable<DateTime>(oIndexStats),
+                TotalUpdates         = r.GetNullable<long>(oTotalUpdates),
+                TotalSeeks           = r.GetNullable<long>(oTotalSeeks),
+                TotalScans           = r.GetNullable<long>(oTotalScans),
+                TotalLookups         = r.GetNullable<long>(oTotalLookups),
+                LastWrite            = lastWrite,
+                LastRead             = lastRead,
+                LastUsage            = Nullable.Compare(lastWrite, lastRead) > 0 ? lastWrite : lastRead,
+                CreateDate           = r.Get<DateTime>(oCreateDate),
+                ModifyDate           = r.Get<DateTime>(oModifyDate),
+                DataCompression      = (DataCompression)r.Get<byte>(oDataCompression),
+                Fragmentation        = r.GetNullable<double>(oFragmentation),
+                PageSpaceUsed        = r.GetNullable<double>(oPageSpaceUsed),
+                IsTable              = r.Get<bool>(oIsTable),
+                IsFKs                = r.Get<bool>(oIsFKs),
+                IsAllowReorganize    = r.Get<bool>(oIsAllowPageLocks) && indexType != IndexType.HEAP,
+                IsAllowOnlineRebuild = isOnlineRebuild,
+                IsAllowCompression   = isCompressionAvailable && !r.Get<bool>(oIsSparse),
+                IndexColumns         = r.GetNullableString(oIndexColumns),
+                IncludedColumns      = r.GetNullableString(oIncludedColumns),
+                IsNoRecompute        = r.GetNullable<bool>(oIsNoRecompute),
+                StatsSampled         = r.GetNullable<double>(oStatsSampled),
+                RowsSampled          = r.GetNullable<long>(oRowsSampled)
+              };
+
+              indexes.Add(index);
             }
           }
-
-          DateTime? lastWrite = _.Field<DateTime?>(Resources.LastWrite);
-          DateTime? lastRead = _.Field<DateTime?>(Resources.LastRead);
-
-          Index index = new Index {
-            DatabaseName         = connection.Database,
-            ObjectId             = _.Field<int>(Resources.ObjectID),
-            IndexId              = _.Field<int>(Resources.IndexID),
-            IndexName            = _.Field<string>(Resources.IndexName),
-            ObjectName           = _.Field<string>(Resources.ObjectName),
-            SchemaName           = _.Field<string>(Resources.SchemaName),
-            PagesCount           = _.Field<long>(Resources.PagesCount),
-            UnusedPagesCount     = _.Field<long>(Resources.UnusedPagesCount),
-            PartitionNumber      = _.Field<int>(Resources.PartitionNumber),
-            RowsCount            = _.Field<long>(Resources.RowsCount),
-            FileGroupName        = _.Field<string>(Resources.FileGroupName),
-            IndexType            = indexType,
-            IsPartitioned        = _.Field<bool>(Resources.IsPartitioned),
-            IsUnique             = _.Field<bool>(Resources.IsUnique),
-            IsPK                 = _.Field<bool>(Resources.IsPK),
-            IsFiltered           = _.Field<bool>(Resources.IsFiltered),
-            FillFactor           = _.Field<int>(Resources.FillFactor),
-            IndexStats           = _.Field<DateTime?>(Resources.IndexStats),
-            TotalUpdates         = _.Field<long?>(Resources.TotalUpdates),
-            TotalSeeks           = _.Field<long?>(Resources.TotalSeeks),
-            TotalScans           = _.Field<long?>(Resources.TotalScans),
-            TotalLookups         = _.Field<long?>(Resources.TotalLookups),
-            LastWrite            = lastWrite,
-            LastRead             = lastRead,
-            LastUsage            = Nullable.Compare(lastWrite, lastRead) > 0 ? lastWrite : lastRead,
-            CreateDate           = _.Field<DateTime>(Resources.CreateDate),
-            ModifyDate           = _.Field<DateTime>(Resources.ModifyDate),
-            DataCompression      = (DataCompression)_.Field<byte>(Resources.DataCompression),
-            Fragmentation        = _.Field<double?>(Resources.Fragmentation),
-            PageSpaceUsed        = _.Field<double?>(Resources.PageSpaceUsed),
-            IsTable              = _.Field<bool>(Resources.IsTable),
-            IsFKs                = _.Field<bool>(Resources.IsFKs),
-            IsAllowReorganize    = _.Field<bool>(Resources.IsAllowPageLocks) && indexType != IndexType.HEAP,
-            IsAllowOnlineRebuild = isOnlineRebuild,
-            IsAllowCompression   = Settings.ServerInfo.IsCompressionAvailable && !_.Field<bool>(Resources.IsSparse),
-            IndexColumns         = _.Field<string>(Resources.IndexColumns),
-            IncludedColumns      = _.Field<string>(Resources.IncludedColumns),
-            IsNoRecompute        = _.Field<bool?>(Resources.IsNoRecompute),
-            StatsSampled         = _.Field<double?>(Resources.StatsSampled),
-            RowsSampled          = _.Field<long?>(Resources.RowsSampled)
-          };
-
-          indexes.Add(index);
         }
       }
 
       if (Settings.Options.ScanMissingIndex && !(Settings.ServerInfo.IsAzure && connection.Database == Resources.DatamaseMaster)) {
 
-        SqlCommand cmd = new SqlCommand(Query.MissingIndex, connection) { CommandTimeout = Settings.Options.CommandTimeout };
+        using (SqlCommand cmd = CreateCommand(Query.MissingIndex, connection)) {
+          cmd.Parameters.Add(new SqlParameter("@Fragmentation", SqlDbType.Float)  { Value = threshold });
+          cmd.Parameters.Add(new SqlParameter("@MinIndexSize",  SqlDbType.BigInt) { Value = Settings.Options.MinIndexSize.PageSize() });
+          cmd.Parameters.Add(new SqlParameter("@MaxIndexSize",  SqlDbType.BigInt) { Value = Settings.Options.MaxIndexSize.PageSize() });
 
-        cmd.Parameters.Add(new SqlParameter("@Fragmentation", SqlDbType.Float)  { Value = threshold });
-        cmd.Parameters.Add(new SqlParameter("@MinIndexSize",  SqlDbType.BigInt) { Value = Settings.Options.MinIndexSize.PageSize() });
-        cmd.Parameters.Add(new SqlParameter("@MaxIndexSize",  SqlDbType.BigInt) { Value = Settings.Options.MaxIndexSize.PageSize() });
+          using (SqlDataReader r = cmd.ExecuteReader()) {
+            int oIndexColumns    = r.GetOrdinal(Resources.IndexColumns);
+            int oObjectName      = r.GetOrdinal(Resources.ObjectName);
+            int oLastRead        = r.GetOrdinal(Resources.LastRead);
+            int oObjectId        = r.GetOrdinal(Resources.ObjectID);
+            int oSchemaName      = r.GetOrdinal(Resources.SchemaName);
+            int oPagesCount      = r.GetOrdinal(Resources.PagesCount);
+            int oRowsCount       = r.GetOrdinal(Resources.RowsCount);
+            int oIndexStats      = r.GetOrdinal(Resources.IndexStats);
+            int oTotalSeeks      = r.GetOrdinal(Resources.TotalSeeks);
+            int oTotalScans      = r.GetOrdinal(Resources.TotalScans);
+            int oFragmentation   = r.GetOrdinal(Resources.Fragmentation);
+            int oIncludedColumns = r.GetOrdinal(Resources.IncludedColumns);
 
-        SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-        DataSet data = new DataSet();
-        adapter.Fill(data);
+            string databaseName = connection.Database;
+            bool isCompressionAvailable = Settings.ServerInfo.IsCompressionAvailable;
 
-        foreach (DataRow _ in data.Tables[0].AsEnumerable()) {
-          string indexCols = _.Field<string>(Resources.IndexColumns);
-          string objName = _.Field<string>(Resources.ObjectName);
-          string indexName = $"IX_{Guid.NewGuid().ToString().Truncate(5)}_{objName}_{indexCols}"
-                                    .Replace(",", "_")
-                                    .Replace("[", string.Empty)
-                                    .Replace("]", string.Empty)
-                                    .Replace(" ", string.Empty).Truncate(240);
+            while (r.Read()) {
+              string indexCols = r.GetNullableString(oIndexColumns);
+              string objName = r.GetNullableString(oObjectName);
+              string indexName = $"IX_{Guid.NewGuid().ToString().Truncate(5)}_{objName}_{indexCols}"
+                                        .Replace(",", "_")
+                                        .Replace("[", string.Empty)
+                                        .Replace("]", string.Empty)
+                                        .Replace(" ", string.Empty).Truncate(240);
 
-          DateTime? lastRead = _.Field<DateTime?>(Resources.LastRead);
+              DateTime? lastRead = r.GetNullable<DateTime>(oLastRead);
 
-          Index index = new Index {
-            DatabaseName         = connection.Database,
-            ObjectId             = _.Field<int>(Resources.ObjectID),
-            IndexName            = indexName,
-            ObjectName           = objName,
-            SchemaName           = _.Field<string>(Resources.SchemaName),
-            PagesCount           = _.Field<long>(Resources.PagesCount),
-            RowsCount            = _.Field<long>(Resources.RowsCount),
-            FileGroupName        = "PRIMARY",
-            IndexType            = IndexType.MISSING_INDEX,
-            IndexStats           = _.Field<DateTime?>(Resources.IndexStats),
-            TotalSeeks           = _.Field<long?>(Resources.TotalSeeks),
-            TotalScans           = _.Field<long?>(Resources.TotalScans),
-            LastRead             = lastRead,
-            LastUsage            = lastRead,
-            DataCompression      = DataCompression.NONE,
-            Fragmentation        = _.Field<double>(Resources.Fragmentation),
-            IsAllowOnlineRebuild = false,
-            IsAllowCompression   = Settings.ServerInfo.IsCompressionAvailable,
-            IndexColumns         = indexCols,
-            IncludedColumns      = _.Field<string>(Resources.IncludedColumns)
-          };
+              Index index = new Index {
+                DatabaseName         = databaseName,
+                ObjectId             = r.Get<int>(oObjectId),
+                IndexName            = indexName,
+                ObjectName           = objName,
+                SchemaName           = r.GetNullableString(oSchemaName),
+                PagesCount           = r.Get<long>(oPagesCount),
+                RowsCount            = r.Get<long>(oRowsCount),
+                FileGroupName        = "PRIMARY",
+                IndexType            = IndexType.MISSING_INDEX,
+                IndexStats           = r.GetNullable<DateTime>(oIndexStats),
+                TotalSeeks           = r.GetNullable<long>(oTotalSeeks),
+                TotalScans           = r.GetNullable<long>(oTotalScans),
+                LastRead             = lastRead,
+                LastUsage            = lastRead,
+                DataCompression      = DataCompression.NONE,
+                Fragmentation        = r.Get<double>(oFragmentation),
+                IsAllowOnlineRebuild = false,
+                IsAllowCompression   = isCompressionAvailable,
+                IndexColumns         = indexCols,
+                IncludedColumns      = r.GetNullableString(oIncludedColumns)
+              };
 
-          indexes.Add(index);
+              indexes.Add(index);
+            }
+          }
         }
       }
 
       return indexes;
     }
 
+    private sealed class SingleRow {
+
+      private readonly string[] _columns;
+      private readonly object[] _values;
+
+      private SingleRow(string[] columns, object[] values) {
+        _columns = columns;
+        _values = values;
+      }
+
+      public static SingleRow Read(SqlDataReader reader) {
+        string[] columns = null;
+        object[] values = null;
+        int resultCount = 0;
+        int rowCount = 0;
+
+        do {
+          if (reader.FieldCount == 0) continue;
+          resultCount++;
+
+          while (reader.Read()) {
+            if (resultCount != 1) continue;
+            rowCount++;
+
+            if (rowCount == 1) {
+              columns = new string[reader.FieldCount];
+              for (int i = 0; i < columns.Length; i++)
+                columns[i] = reader.GetName(i);
+
+              values = new object[reader.FieldCount];
+              reader.GetValues(values);
+            }
+          }
+        } while (reader.NextResult());
+
+        return resultCount == 1 && rowCount == 1 ? new SingleRow(columns, values) : null;
+      }
+
+      private object Value(string name) {
+        int ordinal = Array.FindIndex(_columns, _ => string.Equals(_, name, StringComparison.Ordinal));
+        if (ordinal < 0)
+          ordinal = Array.FindIndex(_columns, _ => string.Equals(_, name, StringComparison.OrdinalIgnoreCase));
+        if (ordinal < 0)
+          throw new ArgumentException($"Column '{name}' does not belong to the result");
+
+        return _values[ordinal];
+      }
+
+      public T Get<T>(string name) {
+        return (T)Value(name);
+      }
+
+      public T? GetNullable<T>(string name) where T : struct {
+        object value = Value(name);
+        return value is DBNull ? (T?)null : (T)value;
+      }
+
+    }
+
     public static void GetIndexFragmentation(SqlConnection connection, Index index) {
-      SqlCommand cmd = new SqlCommand(Query.IndexFragmentation, connection) { CommandTimeout = Settings.Options.CommandTimeout };
+      using (SqlCommand cmd = CreateCommand(Query.IndexFragmentation, connection)) {
+        cmd.Parameters.Add(new SqlParameter("@ObjectID",        SqlDbType.Int) { Value = index.ObjectId });
+        cmd.Parameters.Add(new SqlParameter("@IndexID",         SqlDbType.Int) { Value = index.IndexId });
+        cmd.Parameters.Add(new SqlParameter("@PartitionNumber", SqlDbType.Int) { Value = index.PartitionNumber });
+        cmd.Parameters.Add(new SqlParameter("@ScanMode",        SqlDbType.NVarChar, 100) { Value = Settings.Options.ScanMode });
 
-      cmd.Parameters.Add(new SqlParameter("@ObjectID",        SqlDbType.Int) { Value = index.ObjectId });
-      cmd.Parameters.Add(new SqlParameter("@IndexID",         SqlDbType.Int) { Value = index.IndexId });
-      cmd.Parameters.Add(new SqlParameter("@PartitionNumber", SqlDbType.Int) { Value = index.PartitionNumber });
-      cmd.Parameters.Add(new SqlParameter("@ScanMode",        SqlDbType.NVarChar, 100) { Value = Settings.Options.ScanMode });
+        SingleRow row;
+        using (SqlDataReader r = cmd.ExecuteReader()) {
+          row = SingleRow.Read(r);
+        }
 
-      SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-      DataSet data = new DataSet();
-      adapter.Fill(data);
-
-      if (data.Tables.Count == 1 && data.Tables[0].Rows.Count == 1) {
-        DataRow row = data.Tables[0].Rows[0];
-
-        index.Fragmentation = row.Field<double>(Resources.Fragmentation);
-        index.PageSpaceUsed = row.Field<double?>(Resources.PageSpaceUsed);
+        if (row != null) {
+          index.Fragmentation = row.Get<double>(Resources.Fragmentation);
+          index.PageSpaceUsed = row.GetNullable<double>(Resources.PageSpaceUsed);
+        }
       }
     }
 
     public static void GetColumnstoreFragmentation(SqlConnection connection, Index index, List<Index> indexes) {
-      SqlCommand cmd = new SqlCommand(Query.ColumnstoreIndexFragmentation, connection) { CommandTimeout = Settings.Options.CommandTimeout };
+      Dictionary<long, Index> partitions = new Dictionary<long, Index>();
+      foreach (Index ix in indexes) {
+        if (ix.ObjectId != index.ObjectId) continue;
+
+        long key = ((long)ix.IndexId << 32) | (uint)ix.PartitionNumber;
+        if (!partitions.ContainsKey(key))
+          partitions.Add(key, ix);
+      }
 
       int threshold = Settings.Options.SkipOperation == IndexOp.IGNORE ? Settings.Options.FirstThreshold : 0;
 
-      cmd.Parameters.Add(new SqlParameter("@ObjectID",      SqlDbType.Int)    { Value = index.ObjectId });
-      cmd.Parameters.Add(new SqlParameter("@Fragmentation", SqlDbType.Float)  { Value = threshold });
-      cmd.Parameters.Add(new SqlParameter("@MinIndexSize",  SqlDbType.BigInt) { Value = Settings.Options.MinIndexSize.PageSize() });
-      cmd.Parameters.Add(new SqlParameter("@MaxIndexSize",  SqlDbType.BigInt) { Value = Settings.Options.MaxIndexSize.PageSize() });
+      using (SqlCommand cmd = CreateCommand(Query.ColumnstoreIndexFragmentation, connection)) {
+        cmd.Parameters.Add(new SqlParameter("@ObjectID",      SqlDbType.Int)    { Value = index.ObjectId });
+        cmd.Parameters.Add(new SqlParameter("@Fragmentation", SqlDbType.Float)  { Value = threshold });
+        cmd.Parameters.Add(new SqlParameter("@MinIndexSize",  SqlDbType.BigInt) { Value = Settings.Options.MinIndexSize.PageSize() });
+        cmd.Parameters.Add(new SqlParameter("@MaxIndexSize",  SqlDbType.BigInt) { Value = Settings.Options.MaxIndexSize.PageSize() });
 
-      SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-      DataSet data = new DataSet();
-      adapter.Fill(data);
+        using (SqlDataReader r = cmd.ExecuteReader()) {
+          int oIndexId          = r.GetOrdinal(Resources.IndexID);
+          int oPartitionNumber  = r.GetOrdinal(Resources.PartitionNumber);
+          int oFragmentation    = r.GetOrdinal(Resources.Fragmentation);
+          int oPagesCount       = r.GetOrdinal(Resources.PagesCount);
+          int oUnusedPagesCount = r.GetOrdinal(Resources.UnusedPagesCount);
 
-      foreach(DataRow row in data.Tables[0].Rows) {
-        int indexId = row.Field<int>(Resources.IndexID);
-        int partitionNumber = row.Field<int>(Resources.PartitionNumber);
+          while (r.Read()) {
+            long key = ((long)r.Get<int>(oIndexId) << 32) | (uint)r.Get<int>(oPartitionNumber);
 
-        Index idx = indexes.FirstOrDefault(_ => _.ObjectId == index.ObjectId
-                                             && _.IndexId == indexId
-                                             && _.PartitionNumber == partitionNumber);
-
-        if (idx != null) {
-          idx.Fragmentation = row.Field<double>(Resources.Fragmentation);
-          idx.PagesCount = row.Field<long>(Resources.PagesCount);
-          idx.UnusedPagesCount = row.Field<long>(Resources.UnusedPagesCount);
+            if (partitions.TryGetValue(key, out Index idx)) {
+              idx.Fragmentation = r.Get<double>(oFragmentation);
+              idx.PagesCount = r.Get<long>(oPagesCount);
+              idx.UnusedPagesCount = r.Get<long>(oUnusedPagesCount);
+            }
+          }
         }
       }
     }
@@ -376,12 +519,13 @@ namespace SQLIndexManager {
         sql = $"{query} \n {string.Format(sqlInfo, ix.ObjectId, indexId, ix.PartitionNumber, Settings.Options.ScanMode)}";
       }
 
-      SqlCommand cmd = new SqlCommand(sql, connection) { CommandTimeout = Settings.Options.CommandTimeout };
-      SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-      DataSet data = new DataSet();
+      SingleRow row = null;
 
       try {
-        adapter.Fill(data);
+        using (SqlCommand cmd = CreateCommand(sql, connection))
+        using (SqlDataReader r = cmd.ExecuteReader()) {
+          row = SingleRow.Read(r);
+        }
       }
       catch (Exception ex) {
         ix.Error = ex.Message;
@@ -400,19 +544,17 @@ namespace SQLIndexManager {
             ix.UnusedPagesCount = 0;
             ix.RowsCount = 0;
           }
-          else if (data.Tables.Count == 1 && data.Tables[0].Rows.Count == 1) {
-            DataRow row = data.Tables[0].Rows[0];
-
-            ix.PagesCountBefore = ix.PagesCount - row.Field<long>(Resources.PagesCount);
-            ix.Fragmentation = row.Field<double>(Resources.Fragmentation);
-            ix.PageSpaceUsed = row.Field<double?>(Resources.PageSpaceUsed);
-            ix.PagesCount = row.Field<long>(Resources.PagesCount);
-            ix.UnusedPagesCount = row.Field<long>(Resources.UnusedPagesCount);
-            ix.RowsCount = row.Field<long>(Resources.RowsCount);
-            ix.DataCompression = ((DataCompression)row.Field<byte>(Resources.DataCompression));
-            ix.IndexStats = row.Field<DateTime?>(Resources.IndexStats);
-            ix.StatsSampled = row.Field<double?>(Resources.StatsSampled) ?? ix.StatsSampled;
-            ix.RowsSampled = row.Field<long?>(Resources.RowsSampled) ?? ix.RowsSampled;
+          else if (row != null) {
+            ix.PagesCountBefore = ix.PagesCount - row.Get<long>(Resources.PagesCount);
+            ix.Fragmentation = row.Get<double>(Resources.Fragmentation);
+            ix.PageSpaceUsed = row.GetNullable<double>(Resources.PageSpaceUsed);
+            ix.PagesCount = row.Get<long>(Resources.PagesCount);
+            ix.UnusedPagesCount = row.Get<long>(Resources.UnusedPagesCount);
+            ix.RowsCount = row.Get<long>(Resources.RowsCount);
+            ix.DataCompression = ((DataCompression)row.Get<byte>(Resources.DataCompression));
+            ix.IndexStats = row.GetNullable<DateTime>(Resources.IndexStats);
+            ix.StatsSampled = row.GetNullable<double>(Resources.StatsSampled) ?? ix.StatsSampled;
+            ix.RowsSampled = row.GetNullable<long>(Resources.RowsSampled) ?? ix.RowsSampled;
 
             if (ix.FixType == IndexOp.CREATE_COLUMNSTORE_INDEX) {
               ix.IndexName = "CCL";
@@ -522,9 +664,10 @@ namespace SQLIndexManager {
       using (SqlConnection connection = Connection.Create(Settings.ActiveHost)) {
         try {
           connection.Open();
-          SqlCommand cmd = new SqlCommand(Query.KillActiveSessions, connection) { CommandTimeout = Settings.Options.CommandTimeout };
-          cmd.Parameters.Add(new SqlParameter("@ApplicationName", SqlDbType.NVarChar, 128) { Value = AppInfo.ApplicationName });
-          cmd.ExecuteNonQuery();
+          using (SqlCommand cmd = CreateCommand(Query.KillActiveSessions, connection)) {
+            cmd.Parameters.Add(new SqlParameter("@ApplicationName", SqlDbType.NVarChar, 128) { Value = AppInfo.ApplicationName });
+            cmd.ExecuteNonQuery();
+          }
         }
         catch { }
         finally {
