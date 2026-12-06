@@ -172,11 +172,16 @@ namespace SQLIndexManager {
           Output.Current.Add($"Pre-describe: {(idx.Count(_ => _.Fragmentation != null))}. " +
                              $"Post-describe: {(idx.Count(_ => _.Fragmentation == null))}", null, opw.ElapsedMilliseconds);
 
-          List<int> clid = new List<int>();
+          HashSet<int> clid = new HashSet<int>();
+          Dictionary<int, List<Index>> objectIndexes = idx.GroupBy(_ => _.ObjectId).ToDictionary(_ => _.Key, _ => _.ToList());
+
           _ps.IndexesTotal = idx.Count;
-          _ps.Indexes = idx.Count(_ => _.Fragmentation != null);
-          _ps.IndexesSize = idx.Where(_ => _.Fragmentation != null).Sum(_ => _.PagesCount);
-          _ps.SavedSpace = idx.Where(_ => _.Fragmentation != null).Sum(_ => _.UnusedPagesCount);
+          _ps.Indexes = 0;
+          _ps.IndexesSize = 0;
+          _ps.SavedSpace = 0;
+          AddDescribedStats(idx, 1);
+
+          Stopwatch progressWatch = Stopwatch.StartNew();
 
           foreach (Index index in idx.Where(_ => _.Fragmentation == null)
                                      .OrderBy(_ => _.ObjectId)
@@ -192,14 +197,19 @@ namespace SQLIndexManager {
               connection = connectionList.Get(database);
               if (connection == null) break;
 
-              _ps.Indexes++;
-
               if (index.IndexType == IndexType.CLUSTERED_COLUMNSTORE || index.IndexType == IndexType.NONCLUSTERED_COLUMNSTORE) {
-                if (!clid.Exists(_ => _ == index.ObjectId)) {
+                if (!clid.Contains(index.ObjectId)) {
                   Output.Current.AddCaption(index.ToString());
                   opw = Stopwatch.StartNew();
 
-                  QueryEngine.GetColumnstoreFragmentation(connection, index, idx);
+                  List<Index> objectIdx = objectIndexes[index.ObjectId];
+                  AddDescribedStats(objectIdx, -1);
+                  try {
+                    QueryEngine.GetColumnstoreFragmentation(connection, index, objectIdx);
+                  }
+                  finally {
+                    AddDescribedStats(objectIdx, 1);
+                  }
                   clid.Add(index.ObjectId);
 
                   opw.Stop();
@@ -210,7 +220,13 @@ namespace SQLIndexManager {
                 Output.Current.AddCaption(index.ToString());
                 opw = Stopwatch.StartNew();
 
-                QueryEngine.GetIndexFragmentation(connection, index);
+                AddDescribedStats(index, -1);
+                try {
+                  QueryEngine.GetIndexFragmentation(connection, index);
+                }
+                finally {
+                  AddDescribedStats(index, 1);
+                }
 
                 opw.Stop();
                 Output.Current.Add(index.ToString(), null, opw.ElapsedMilliseconds);
@@ -221,16 +237,29 @@ namespace SQLIndexManager {
               Output.Current.Add($"Failed: {index}", ex.Message);
             }
 
-            _ps.Indexes = idx.Count(_ => _.Fragmentation != null);
-            _ps.IndexesSize = idx.Where(_ => _.Fragmentation != null).Sum(_ => _.PagesCount);
-            _ps.SavedSpace = idx.Where(_ => _.Fragmentation != null).Sum(_ => _.UnusedPagesCount);
-
-            _workerScan.ReportProgress(0);
+            if (progressWatch.ElapsedMilliseconds >= 150) {
+              _workerScan.ReportProgress(0);
+              progressWatch.Restart();
+            }
           }
 
+          _workerScan.ReportProgress(0);
           _indexes.AddRange(idx);
         }
       }
+    }
+
+    private void AddDescribedStats(Index index, int sign) {
+      if (index.Fragmentation == null) return;
+
+      _ps.Indexes += sign;
+      _ps.IndexesSize += sign * index.PagesCount;
+      _ps.SavedSpace += sign * index.UnusedPagesCount;
+    }
+
+    private void AddDescribedStats(List<Index> indexes, int sign) {
+      foreach (Index index in indexes)
+        AddDescribedStats(index, sign);
     }
 
     private void ScanIndexesFinish(object sender, RunWorkerCompletedEventArgs e) {

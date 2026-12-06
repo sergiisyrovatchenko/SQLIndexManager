@@ -155,7 +155,8 @@ namespace SQLIndexManager {
           Output.Current.Add($"Pre-describe: {(idx.Count(_ => _.Fragmentation != null))}. " +
                              $"Post-describe: {(idx.Count(_ => _.Fragmentation == null))}", null, watch.ElapsedMilliseconds);
 
-          List<int> clid = new List<int>();
+          HashSet<int> clid = new HashSet<int>();
+          Dictionary<int, List<Index>> objectIndexes = idx.GroupBy(_ => _.ObjectId).ToDictionary(_ => _.Key, _ => _.ToList());
 
           foreach (Index index in idx.Where(_ => _.Fragmentation == null)
                                      .OrderBy(_ => _.ObjectId)
@@ -166,9 +167,9 @@ namespace SQLIndexManager {
               if (connection == null) break;
 
               if (index.IndexType == IndexType.CLUSTERED_COLUMNSTORE || index.IndexType == IndexType.NONCLUSTERED_COLUMNSTORE) {
-                if (!clid.Exists(_ => _ == index.ObjectId)) {
+                if (!clid.Contains(index.ObjectId)) {
                   watch = Stopwatch.StartNew();
-                  QueryEngine.GetColumnstoreFragmentation(connection, index, idx);
+                  QueryEngine.GetColumnstoreFragmentation(connection, index, objectIndexes[index.ObjectId]);
                   clid.Add(index.ObjectId);
                   watch.Stop();
                   Output.Current.Add(index.ToString(), null, watch.ElapsedMilliseconds);
