@@ -745,19 +745,20 @@ namespace SQLIndexManager {
 
       if (obj.RowCount == 0) return;
 
-      List<Index> dv = (List<Index>)obj.DataSource;
-
       obj.SelectionChanged -= GridSelectionChanged;
+      obj.BeginSelection();
 
-      foreach (Index var in dv.Where(_ => _.IsSelected)) {
+      try {
         for (int i = 0; i < obj.DataRowCount; i++) {
-          if (var.Equals(obj.GetRow(i)) && obj.IsDataRow(i)) {
+          if (obj.IsDataRow(i) && obj.GetRow(i) is Index index && index.IsSelected) {
             obj.SelectRow(i);
           }
         }
       }
-
-      obj.SelectionChanged += GridSelectionChanged;
+      finally {
+        obj.EndSelection();
+        obj.SelectionChanged += GridSelectionChanged;
+      }
     }
 
     private void GridRowCellClick(object sender, RowCellClickEventArgs e) {

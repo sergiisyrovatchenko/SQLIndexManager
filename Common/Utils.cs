@@ -1,7 +1,9 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Reflection;
 
 namespace SQLIndexManager {
 
@@ -14,9 +16,35 @@ namespace SQLIndexManager {
       }
     }
 
+    private static readonly ConcurrentDictionary<Enum, string> _descriptions = new ConcurrentDictionary<Enum, string>();
+
     public static string Description(this Enum value) {
+      if (_descriptions.TryGetValue(value, out string description))
+        return description;
+
       var da = (DescriptionAttribute[])(value.GetType().GetField(value.ToString())).GetCustomAttributes(typeof(DescriptionAttribute), false);
-      return da.Length > 0 ? da[0].Description : value.ToString();
+      description = da.Length > 0 ? da[0].Description : value.ToString();
+      _descriptions.TryAdd(value, description);
+      return description;
+    }
+
+    private static class EnumDescriptions<T> {
+
+      public static readonly Dictionary<string, T> Values = Build();
+
+      private static Dictionary<string, T> Build() {
+        Dictionary<string, T> values = new Dictionary<string, T>();
+        foreach (var field in typeof(T).GetFields(BindingFlags.Public | BindingFlags.Static)) {
+          string key = Attribute.GetCustomAttribute(field, typeof(DescriptionAttribute)) is DescriptionAttribute attribute
+                          ? attribute.Description
+                          : field.Name;
+
+          if (key != null && !values.ContainsKey(key))
+            values.Add(key, (T)field.GetValue(null));
+        }
+        return values;
+      }
+
     }
 
     public static T ToEnum<T>(this object value) {
@@ -26,17 +54,7 @@ namespace SQLIndexManager {
     public static T GetValueFromDescription<T>(string description) {
       var type = typeof(T);
       if (!type.IsEnum) throw new InvalidOperationException();
-      foreach (var field in type.GetFields()) {
-        if (Attribute.GetCustomAttribute(field, typeof(DescriptionAttribute)) is DescriptionAttribute attribute) {
-          if (attribute.Description == description)
-            return (T)field.GetValue(null);
-        }
-        else {
-          if (field.Name == description)
-            return (T)field.GetValue(null);
-        }
-      }
-      return default(T);
+      return description != null && EnumDescriptions<T>.Values.TryGetValue(description, out T value) ? value : default(T);
     }
 
     public static string OnOff(this bool value) {
