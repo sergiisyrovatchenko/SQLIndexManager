@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
+using System.Runtime;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -32,6 +34,8 @@ namespace SQLIndexManager {
         }
       }
       else {
+        StartJitProfile();
+
         Application.ThreadException += Application_ThreadException;
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.EnableVisualStyles();
@@ -47,6 +51,14 @@ namespace SQLIndexManager {
 
         Application.Run(mainBox);
       }
+    }
+
+    private static void StartJitProfile() {
+      try {
+        ProfileOptimization.SetProfileRoot(AppDomain.CurrentDomain.BaseDirectory);
+        ProfileOptimization.StartProfile($"{Path.GetFileNameWithoutExtension(Application.ExecutablePath)}.profile");
+      }
+      catch { }
     }
 
     private static void Application_ThreadException(object sender, ThreadExceptionEventArgs e) {
