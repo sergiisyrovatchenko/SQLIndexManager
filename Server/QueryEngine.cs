@@ -604,7 +604,7 @@ namespace SQLIndexManager {
           foreach (Index b in item.Indexes) {
             if (a != b && b.Warning == null) {
               int len = Math.Min(a.IndexColumns.Length, b.IndexColumns.Length);
-              if (a.IndexColumns == b.IndexColumns || a.IndexColumns.Left(len) == b.IndexColumns.Left(len))
+              if (string.CompareOrdinal(a.IndexColumns, 0, b.IndexColumns, 0, len) == 0)
                 b.Warning = WarningType.OVERLAP;
             }
           }

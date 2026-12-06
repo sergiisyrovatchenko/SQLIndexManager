@@ -19,10 +19,8 @@ namespace SQLIndexManager {
     }
 
     public SqlConnection Get(string database) {
-      if (!_databases.ContainsKey(database))
+      if (!_databases.TryGetValue(database, out SqlConnection connection))
         return null;
-
-      SqlConnection connection = _databases[database];
       
       if (!connection.State.HasFlag(ConnectionState.Open)) {
         short retries = 0;

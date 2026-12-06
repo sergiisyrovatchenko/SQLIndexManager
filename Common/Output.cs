@@ -4,18 +4,12 @@ using DevExpress.XtraBars;
 
 namespace SQLIndexManager {
 
-  public class OutputEvent {
-
-    public DateTime DateTime { get; set; }
-    public string Message { get; set; }
-    public DateTime? Duration { get; set; }
-
-  }
-
   public class Output {
 
     private static Output _log;
     private BarStaticItem _control;
+    private readonly object _sync = new object();
+    private StreamWriter _writer;
 
     public static Output Current => _log ?? (_log = new Output());
 
@@ -41,32 +35,49 @@ namespace SQLIndexManager {
 
     public void Add(string message, string message2 = null, long? elapsedMilliseconds = null) {
       DateTime now = DateTime.Now;
-      DateTime? duration = null;
       string msg = message;
 
       if (elapsedMilliseconds >= 0) {
-        duration = (new DateTime(0)).AddMilliseconds((double) elapsedMilliseconds);
+        DateTime duration = (new DateTime(0)).AddMilliseconds((double) elapsedMilliseconds);
         msg = $"Elapsed time: {duration:HH:mm:ss:fff}. {message}";
       }
-
-      OutputEvent ev = new OutputEvent {
-        DateTime = now,
-        Message = string.IsNullOrEmpty(message2) ? message : $"{message}{Environment.NewLine}{message2}",
-        Duration = duration
-      };
 
       try {
         if (_control != null) {
           _control.Caption = msg;
         }
 
-        using (StreamWriter sw = File.AppendText(AppInfo.LogFileName)) {
-          sw.WriteLine($"{now:HH:mm:ss.fff} - {msg}");
-          if (!string.IsNullOrEmpty(message2))
-            sw.WriteLine(message2);
+        lock (_sync) {
+          try {
+            StreamWriter writer = GetWriter();
+            writer.WriteLine($"{now:HH:mm:ss.fff} - {msg}");
+            if (!string.IsNullOrEmpty(message2))
+              writer.WriteLine(message2);
+          }
+          catch {
+            CloseWriter();
+          }
         }
       }
       catch { }
+    }
+
+    private StreamWriter GetWriter() {
+      if (_writer == null) {
+        FileStream stream = new FileStream(AppInfo.LogFileName, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        _writer = new StreamWriter(stream) { AutoFlush = true };
+      }
+
+      return _writer;
+    }
+
+    private void CloseWriter() {
+      try {
+        _writer?.Dispose();
+      }
+      catch { }
+
+      _writer = null;
     }
 
   }

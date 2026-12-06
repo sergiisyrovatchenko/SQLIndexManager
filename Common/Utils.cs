@@ -51,7 +51,7 @@ namespace SQLIndexManager {
       if (string.IsNullOrEmpty(value))
         return string.Empty;
 
-      return value.Replace("], ", "],").Split(',').ToList().OrderBy(_ => _).Aggregate((_, __) => _ + __);
+      return string.Concat(value.Replace("], ", "],").Split(',').OrderBy(_ => _));
     }
 
     public static string Left(this string value, int maxLength) {

@@ -187,6 +187,7 @@ namespace SQLIndexManager {
                                      .OrderBy(_ => _.ObjectId)
                                      .ThenBy(_ => _.IndexId)
                                      .ThenBy(_ => _.PartitionNumber)) {
+            string indexInfo = null;
             try {
               if (_workerScan.CancellationPending) {
                 _indexes.AddRange(idx);
@@ -217,7 +218,8 @@ namespace SQLIndexManager {
                 }
               }
               else {
-                Output.Current.AddCaption(index.ToString());
+                indexInfo = index.ToString();
+                Output.Current.AddCaption(indexInfo);
                 opw = Stopwatch.StartNew();
 
                 AddDescribedStats(index, -1);
@@ -229,12 +231,12 @@ namespace SQLIndexManager {
                 }
 
                 opw.Stop();
-                Output.Current.Add(index.ToString(), null, opw.ElapsedMilliseconds);
+                Output.Current.Add(indexInfo, null, opw.ElapsedMilliseconds);
               }
             }
             catch (Exception ex) {
               _ps.Errors++;
-              Output.Current.Add($"Failed: {index}", ex.Message);
+              Output.Current.Add($"Failed: {indexInfo ?? index.ToString()}", ex.Message);
             }
 
             if (progressWatch.ElapsedMilliseconds >= 150) {
