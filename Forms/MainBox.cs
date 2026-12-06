@@ -386,7 +386,7 @@ namespace SQLIndexManager {
       UpdateProgressStats();
 
       foreach (Index row in fixIndex) {
-        row.Progress = Resources.IconElapsedTime;
+        row.Progress = Icons.IconElapsedTime;
       }
 
       SaveSortRules();
@@ -454,7 +454,7 @@ namespace SQLIndexManager {
             return;
           }
 
-          index.Progress = Resources.IconRun;
+          index.Progress = Icons.IconRun;
           _ps.Indexes++;
           _ps.IndexesSize += index.PagesCount;
           _workerFix.ReportProgress(i, index);
@@ -470,13 +470,13 @@ namespace SQLIndexManager {
           watch.Stop();
           Output.Current.Add(index.ToString(), sql, index.Duration);
 
-          index.Progress = Resources.IconOk;
+          index.Progress = Icons.IconOk;
           index.Duration = watch.ElapsedMilliseconds;
           _ps.SavedSpace += (index.PagesCountBefore ?? 0);
 
           if (!string.IsNullOrEmpty(index.Error)) {
             Output.Current.Add(index.ToString(), index.Error);
-            index.Progress = Resources.IconError;
+            index.Progress = Icons.IconError;
             _ps.Errors++;
           }
 
@@ -695,23 +695,18 @@ namespace SQLIndexManager {
 
       GridView obj = (GridView)sender;
 
-      int[] rows = obj.GetSelectedRows();
-      foreach (int row in rows) {
-        Index a = (Index)obj.GetRow(row);
-        a.IsSelected = true;
+      if (!(obj.DataSource is List<Index> dataView)) {
+        buttonFix.Enabled = false;
+        return;
       }
 
-      for (int i = 0; i != obj.RowCount; i++) {
-        if (rows.Contains(i)) continue;
-
-        Index a = (Index)obj.GetRow(i);
-        a.IsSelected = false;
+      HashSet<int> rows = new HashSet<int>(obj.GetSelectedRows());
+      for (int i = 0; i < obj.DataRowCount; i++) {
+        if (obj.GetRow(i) is Index a)
+          a.IsSelected = rows.Contains(i);
       }
 
-      List<Index> dataView = (List<Index>)obj.DataSource;
-      int selectedItems = dataView.Count(_ => _.IsSelected);
-
-      buttonFix.Enabled = selectedItems > 0;
+      buttonFix.Enabled = dataView.Exists(_ => _.IsSelected);
     }
 
     private void GridRowCountChanged(object sender, EventArgs e) {
@@ -765,10 +760,10 @@ namespace SQLIndexManager {
           return;
 
         string colName = (col.Fixed == FixedStyle.None) ? "Freeze Column" : "Unfreeze Column";
-        e.Menu.Items.Add(new DXMenuItem(colName, ChangeFixedColumnStyle, Resources.IconLeftCol) { Tag = col.FieldName });
+        e.Menu.Items.Add(new DXMenuItem(colName, ChangeFixedColumnStyle, Icons.IconLeftCol) { Tag = col.FieldName });
 
         if (view.Editable) {
-          e.Menu.Items.Add(new DXMenuItem("Restore Default Layout", RestoreDefaultLayout, Resources.IconRestoreLayout));
+          e.Menu.Items.Add(new DXMenuItem("Restore Default Layout", RestoreDefaultLayout, Icons.IconRestoreLayout));
         }
       }
       else if (e.MenuType == GridMenuType.Row) {
@@ -778,45 +773,45 @@ namespace SQLIndexManager {
 
         if (view.OptionsBehavior.Editable) {
           DXSubMenuItem ci = new DXSubMenuItem("Change Fix Action");
-          ci.ImageOptions.Image = Resources.IconReplace;
+          ci.ImageOptions.Image = Icons.IconReplace;
           e.Menu.Items.Add(ci);
 
-          ci.Items.Add(new DXMenuItem(IndexOp.REBUILD.Description(), ChangeFixAction, Resources.IconIndexes));
-          ci.Items.Add(new DXMenuItem(IndexOp.REORGANIZE.Description(), ChangeFixAction, Resources.IconIndexes));
+          ci.Items.Add(new DXMenuItem(IndexOp.REBUILD.Description(), ChangeFixAction, Icons.IconIndexes));
+          ci.Items.Add(new DXMenuItem(IndexOp.REORGANIZE.Description(), ChangeFixAction, Icons.IconIndexes));
 
           if (Settings.ServerInfo.IsCompressionAvailable) {
-            ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_ROW.Description(), ChangeFixAction, Resources.IconIndexes) { BeginGroup = true });
-            ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_PAGE.Description(), ChangeFixAction, Resources.IconIndexes));
-            ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_NONE.Description(), ChangeFixAction, Resources.IconIndexes));
+            ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_ROW.Description(), ChangeFixAction, Icons.IconIndexes) { BeginGroup = true });
+            ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_PAGE.Description(), ChangeFixAction, Icons.IconIndexes));
+            ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_NONE.Description(), ChangeFixAction, Icons.IconIndexes));
           }
 
           if (Settings.ServerInfo.IsOnlineRebuildAvailable) {
-            ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_ONLINE.Description(), ChangeFixAction, Resources.IconIndexes));
+            ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_ONLINE.Description(), ChangeFixAction, Icons.IconIndexes));
           }
 
           if (Settings.ServerInfo.IsColumnstoreAvailable) {
-            ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_COLUMNSTORE.Description(), ChangeFixAction, Resources.IconIndexes) { BeginGroup = true });
-            ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_COLUMNSTORE_ARCHIVE.Description(), ChangeFixAction, Resources.IconIndexes));
+            ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_COLUMNSTORE.Description(), ChangeFixAction, Icons.IconIndexes) { BeginGroup = true });
+            ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_COLUMNSTORE_ARCHIVE.Description(), ChangeFixAction, Icons.IconIndexes));
 
             if (Settings.ServerInfo.MajorVersion >= ServerVersion.Sql2016) {
-              ci.Items.Add(new DXMenuItem(IndexOp.CREATE_COLUMNSTORE_INDEX.Description(), ChangeFixAction, Resources.IconReplace));
+              ci.Items.Add(new DXMenuItem(IndexOp.CREATE_COLUMNSTORE_INDEX.Description(), ChangeFixAction, Icons.IconReplace));
             }
           }
 
-          ci.Items.Add(new DXMenuItem(IndexOp.UPDATE_STATISTICS_FULL.Description(), ChangeFixAction, Resources.IconUpdateStats) { BeginGroup = true });
-          ci.Items.Add(new DXMenuItem(IndexOp.UPDATE_STATISTICS_RESAMPLE.Description(), ChangeFixAction, Resources.IconUpdateStats));
-          ci.Items.Add(new DXMenuItem(IndexOp.UPDATE_STATISTICS_SAMPLE.Description(), ChangeFixAction, Resources.IconUpdateStats));
+          ci.Items.Add(new DXMenuItem(IndexOp.UPDATE_STATISTICS_FULL.Description(), ChangeFixAction, Icons.IconUpdateStats) { BeginGroup = true });
+          ci.Items.Add(new DXMenuItem(IndexOp.UPDATE_STATISTICS_RESAMPLE.Description(), ChangeFixAction, Icons.IconUpdateStats));
+          ci.Items.Add(new DXMenuItem(IndexOp.UPDATE_STATISTICS_SAMPLE.Description(), ChangeFixAction, Icons.IconUpdateStats));
 
-          ci.Items.Add(new DXMenuItem(IndexOp.TRUNCATE_TABLE.Description(), ChangeFixAction, Resources.IconClear) { BeginGroup = true });
-          ci.Items.Add(new DXMenuItem(IndexOp.DISABLE_INDEX.Description(), ChangeFixAction, Resources.IconHide));
-          ci.Items.Add(new DXMenuItem(IndexOp.DROP_TABLE.Description(), ChangeFixAction, Resources.IconDelete));
+          ci.Items.Add(new DXMenuItem(IndexOp.TRUNCATE_TABLE.Description(), ChangeFixAction, Icons.IconClear) { BeginGroup = true });
+          ci.Items.Add(new DXMenuItem(IndexOp.DISABLE_INDEX.Description(), ChangeFixAction, Icons.IconHide));
+          ci.Items.Add(new DXMenuItem(IndexOp.DROP_TABLE.Description(), ChangeFixAction, Icons.IconDelete));
 
-          ci.Items.Add(new DXMenuItem(IndexOp.SKIP.Description(), ChangeFixAction, Resources.IconSkip) { BeginGroup = true });
+          ci.Items.Add(new DXMenuItem(IndexOp.SKIP.Description(), ChangeFixAction, Icons.IconSkip) { BeginGroup = true });
         }
         
-        e.Menu.Items.Add(new DXMenuItem("Copy Fix Script", CopyFixScript, Resources.IconCopyFix));
-        e.Menu.Items.Add(new DXMenuItem("Copy Value", CopyCellValue, Resources.IconCopy) { Tag = col.FieldName });
-        e.Menu.Items.Add(new DXMenuItem("Filter Value", FilterCellValue, Resources.IconFilter) { Tag = col.FieldName });
+        e.Menu.Items.Add(new DXMenuItem("Copy Fix Script", CopyFixScript, Icons.IconCopyFix));
+        e.Menu.Items.Add(new DXMenuItem("Copy Value", CopyCellValue, Icons.IconCopy) { Tag = col.FieldName });
+        e.Menu.Items.Add(new DXMenuItem("Filter Value", FilterCellValue, Icons.IconFilter) { Tag = col.FieldName });
 
         if (view.OptionsBehavior.Editable) {
           string[] columns = {
@@ -827,7 +822,7 @@ namespace SQLIndexManager {
                 };
 
           if (columns.Contains(col.FieldName)) {
-            e.Menu.Items.Add(new DXMenuItem("Exclude Value", HideCellValue, Resources.IconHide) { Tag = col.FieldName });
+            e.Menu.Items.Add(new DXMenuItem("Exclude Value", HideCellValue, Icons.IconHide) { Tag = col.FieldName });
           }
         }
       }

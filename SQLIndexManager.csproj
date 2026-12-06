@@ -96,6 +96,7 @@
     <Compile Include="Common\GridMethod.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="Common\Icons.cs" />
     <Compile Include="Common\Output.cs" />
     <Compile Include="Common\UpdateCheck.cs" />
     <Compile Include="Common\ThreadWorker.cs">
