@@ -652,6 +652,17 @@ namespace SQLIndexManager {
                 : IndexOp.REBUILD;
     }
 
+    public static List<Index> OrderByPriority(IEnumerable<Index> indexes) {
+      Options o = Settings.Options;
+
+      return indexes.OrderBy(_ => _.Fragmentation < o.FirstThreshold && o.SkipOperation != o.FirstOperation
+                                    ? 3
+                                    : _.Fragmentation < o.SecondThreshold && o.FirstOperation != o.SecondOperation
+                                        ? 2 : 1)
+                    .ThenByDescending(_ => (_.Fragmentation + 0.1) * _.PagesCount)
+                    .ToList();
+    }
+
     public static void UpdateFixType(List<Index> indexes) {
       foreach (Index ix in indexes) {
         if (ix.Fragmentation < Settings.Options.FirstThreshold) {

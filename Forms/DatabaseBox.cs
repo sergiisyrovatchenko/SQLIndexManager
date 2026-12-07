@@ -1,15 +1,15 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data.SqlClient;
-using System.Diagnostics;
-using System.Linq;
-using System.Windows.Forms;
-using DevExpress.Data;
+﻿using DevExpress.Data;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Grid;
 using SQLIndexManager.Properties;
+using System;
+using System.Collections.Generic;
+using System.Data.SqlClient;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
 
 namespace SQLIndexManager {
 
@@ -50,38 +50,44 @@ namespace SQLIndexManager {
 
     #region Refresh Databases
 
-    private BackgroundWorker _workerScan;
+    private bool _scanning;
     private List<Database> _databases = new List<Database>();
     private List<DiskInfo> _disks = new List<DiskInfo>();
     private Stopwatch _ts = new Stopwatch();
 
-    private void ScanDatabases(object sender, DoWorkEventArgs e) {
+    private sealed class ScanResult {
+      public List<Database> Databases = new List<Database>();
+      public List<DiskInfo> Disks = new List<DiskInfo>();
+      public readonly List<KeyValuePair<string, Exception>> Errors = new List<KeyValuePair<string, Exception>>();
+    }
+
+    private static ScanResult ScanDatabases() {
+      ScanResult result = new ScanResult();
+
       using (SqlConnection connection = Connection.Create(Settings.ActiveHost)) {
         try {
           connection.Open();
 
-          try { _disks = QueryEngine.GetDiskInfo(connection); }
-          catch (Exception ex) { Utils.ShowErrorFrom(ex, "Refresh disk info failed"); }
+          try { result.Disks = QueryEngine.GetDiskInfo(connection); }
+          catch (Exception ex) { result.Errors.Add(new KeyValuePair<string, Exception>("Refresh disk info failed", ex)); }
 
-          try { _databases = QueryEngine.GetDatabases(connection); }
-          catch (Exception ex) { Utils.ShowErrorFrom(ex, "Refresh databases failed"); }
+          try { result.Databases = QueryEngine.GetDatabases(connection); }
+          catch (Exception ex) { result.Errors.Add(new KeyValuePair<string, Exception>("Refresh databases failed", ex)); }
 
-          if (_databases.Count > 0 && !Settings.ServerInfo.IsAzure) {
-            try { QueryEngine.RefreshDatabaseSize(connection, _databases); }
-            catch (Exception ex) { Utils.ShowErrorFrom(ex, "Refresh database sizes failed"); }
+          if (result.Databases.Count > 0 && !Settings.ServerInfo.IsAzure) {
+            try { QueryEngine.RefreshDatabaseSize(connection, result.Databases); }
+            catch (Exception ex) { result.Errors.Add(new KeyValuePair<string, Exception>("Refresh database sizes failed", ex)); }
           }
-          
         }
         catch (Exception ex) {
-          Utils.ShowErrorFrom(ex, "Refresh failed");
-        }
-        finally {
-          connection.Close();
+          result.Errors.Add(new KeyValuePair<string, Exception>("Refresh failed", ex));
         }
       }
+
+      return result;
     }
 
-    private void ScanDatabasesFinish(object sender, RunWorkerCompletedEventArgs e) {
+    private void ScanDatabasesFinish() {
       Text = _disks.Count > 0
           ? $"{Resources.DatabaseBoxTitle}      {string.Join("  |  ", _disks.Select(_ => _.ToString()))}"
           : Resources.DatabaseBoxTitle;
@@ -107,8 +113,9 @@ namespace SQLIndexManager {
       Output.Current.Add($"Found {_databases.Count} databases", null, _ts.ElapsedMilliseconds);
     }
 
-    private void RefreshDatabases() {
-      if (_workerScan != null && _workerScan.IsBusy) return;
+    private async void RefreshDatabases() {
+      if (_scanning) return;
+      _scanning = true;
 
       Output.Current.Add("Refresh databases...");
 
@@ -117,10 +124,22 @@ namespace SQLIndexManager {
       buttonRefresh.Enabled = false;
       TotalSize.Visible = DataSize.Visible = LogSize.Visible = DataFreeSize.Visible = LogFreeSize.Visible = !Settings.ServerInfo.IsAzure;
 
-      _workerScan = new BackgroundWorker { WorkerSupportsCancellation = true };
-      _workerScan.DoWork += ScanDatabases;
-      _workerScan.RunWorkerCompleted += ScanDatabasesFinish;
-      _workerScan.RunWorkerAsync();
+      ScanResult result;
+      try {
+        result = await Task.Run(() => ScanDatabases());
+      }
+      finally {
+        _scanning = false;
+      }
+
+      if (IsDisposed) return;
+
+      foreach (KeyValuePair<string, Exception> error in result.Errors)
+        Utils.ShowErrorFrom(error.Value, error.Key);
+
+      _disks = result.Disks;
+      _databases = result.Databases;
+      ScanDatabasesFinish();
     }
 
     #endregion

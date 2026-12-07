@@ -22,6 +22,10 @@ namespace SQLIndexManager {
       Duration = Stopwatch.StartNew();
     }
 
+    public ProgressStatus Snapshot() {
+      return (ProgressStatus)MemberwiseClone();
+    }
+
   }
 
 }

@@ -106,6 +106,15 @@ namespace SQLIndexManager {
 
             _current = (GlobalSettings)Serializer.Value.Deserialize(reader);
 
+            if (_current.Options == null)
+              _current.Options = new Options();
+
+            Options o = _current.Options;
+            o.IncludeSchemas = o.IncludeSchemas ?? new List<string>();
+            o.ExcludeSchemas = o.ExcludeSchemas ?? new List<string>();
+            o.IncludeObject = o.IncludeObject ?? new List<string>();
+            o.ExcludeObject = o.ExcludeObject ?? new List<string>();
+
             _current.Hosts.RemoveAll(_ => _.Server == null);
             _current.Hosts.ForEach(s => {
               s.IsUserConnection = true;

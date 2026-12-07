@@ -6,6 +6,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.Data;
 using DevExpress.Utils;
@@ -71,6 +73,9 @@ namespace SQLIndexManager {
     #region Save/Restore Layout
 
     private void MainBox_FormClosing(object sender, FormClosingEventArgs e) {
+      _scanCts?.Cancel();
+      _fixCts?.Cancel();
+
       SaveLayout();
       Settings.Save();
     }
@@ -126,18 +131,69 @@ namespace SQLIndexManager {
 
     #region Scan Indexes
 
-    private readonly List<Index> _indexes = new List<Index>();
-    private BackgroundWorker _workerScan;
+    private CancellationTokenSource _scanCts;
+    private bool IsScanning => _scanCts != null;
 
-    private void ScanIndexes(object sender, DoWorkEventArgs e) {
+    private async void RefreshIndexes() {
+      if (IsScanning || IsFixing) return;
+
+      grid.DataSource = null;
+
+      RestoreSortRules();
+
+      view.OptionsBehavior.Editable = true;
+      view.OptionsSelection.MultiSelect = true;
+
+      HideSystemColumns();
+
+      buttonFix.Enabled =
+        buttonOptions.Enabled =
+            buttonDatabases.Enabled =
+              buttonRefreshIndex.Enabled =
+                buttonNewConnection.Enabled = false;
+
+      buttonStopScan.Visibility = BarItemVisibility.Always;
+      taskbar.ProgressMode = TaskbarButtonProgressMode.Indeterminate;
+
+      ProgressStatus ps = new ProgressStatus { Databases = Settings.ActiveHost.Databases.Count };
+      _ps = ps.Snapshot();
+      UpdateProgressStats();
+
+      List<Index> scanned = new List<Index>();
+      IProgress<ProgressStatus> progress = new Progress<ProgressStatus>(ShowProgress);
+      Exception error;
+
+      _scanCts = new CancellationTokenSource();
+      CancellationToken token = _scanCts.Token;
+
+      try {
+        error = await Task.Run(() => ScanIndexes(scanned, ps, token, progress));
+      }
+      catch (Exception ex) {
+        error = ex;
+      }
+      finally {
+        _scanCts.Dispose();
+        _scanCts = null;
+      }
+
+      if (IsDisposed) return;
+
+      _ps = ps;
+
+      if (error != null)
+        Utils.ShowErrorFrom(error);
+
+      ScanIndexesFinish(scanned);
+    }
+
+    private static Exception ScanIndexes(List<Index> scanned, ProgressStatus ps, CancellationToken token, IProgress<ProgressStatus> progress) {
       using (ConnectionList connectionList = new ConnectionList(Settings.ActiveHost)) {
         foreach (var database in Settings.ActiveHost.Databases) {
           List<Index> idx = new List<Index>();
 
-          if (_workerScan.CancellationPending) {
-            e.Cancel = true;
-            return;
-          }
+          if (token.IsCancellationRequested)
+            return null;
 
           SqlConnection connection = connectionList.Get(database);
           if (connection == null) continue;
@@ -152,17 +208,15 @@ namespace SQLIndexManager {
               break;
             }
             catch (SqlException ex) {
-              _ps.Errors++;
+              ps.Errors++;
 
               if (ex.Message.Contains("kill")) {
                 Output.Current.Add($"Cancel: {ex.Source}", ex.Message);
-                return;
+                return null;
               }
 
-              if (!ex.Message.Contains("timeout")) {
-                Utils.ShowErrorFrom(ex);
-                return;
-              }
+              if (!ex.Message.Contains("timeout"))
+                return ex;
 
               Output.Current.Add($"Pre-describe #{retries} failed: {database}. Rescan...", ex.Message);
               retries++;
@@ -179,11 +233,11 @@ namespace SQLIndexManager {
           HashSet<int> clid = new HashSet<int>();
           Dictionary<int, List<Index>> objectIndexes = idx.GroupBy(_ => _.ObjectId).ToDictionary(_ => _.Key, _ => _.ToList());
 
-          _ps.IndexesTotal = idx.Count;
-          _ps.Indexes = 0;
-          _ps.IndexesSize = 0;
-          _ps.SavedSpace = 0;
-          AddDescribedStats(idx, 1);
+          ps.IndexesTotal = idx.Count;
+          ps.Indexes = 0;
+          ps.IndexesSize = 0;
+          ps.SavedSpace = 0;
+          AddDescribedStats(ps, idx, 1);
 
           Stopwatch progressWatch = Stopwatch.StartNew();
 
@@ -193,10 +247,9 @@ namespace SQLIndexManager {
                                      .ThenBy(_ => _.PartitionNumber)) {
             string indexInfo = null;
             try {
-              if (_workerScan.CancellationPending) {
-                _indexes.AddRange(idx);
-                e.Cancel = true;
-                return;
+              if (token.IsCancellationRequested) {
+                scanned.AddRange(idx);
+                return null;
               }
 
               connection = connectionList.Get(database);
@@ -209,12 +262,12 @@ namespace SQLIndexManager {
                   opw = Stopwatch.StartNew();
 
                   List<Index> objectIdx = objectIndexes[index.ObjectId];
-                  AddDescribedStats(objectIdx, -1);
+                  AddDescribedStats(ps, objectIdx, -1);
                   try {
                     QueryEngine.GetColumnstoreFragmentation(connection, index, objectIdx);
                   }
                   finally {
-                    AddDescribedStats(objectIdx, 1);
+                    AddDescribedStats(ps, objectIdx, 1);
                   }
                   clid.Add(index.ObjectId);
 
@@ -227,12 +280,12 @@ namespace SQLIndexManager {
                 Output.Current.AddCaption(indexInfo);
                 opw = Stopwatch.StartNew();
 
-                AddDescribedStats(index, -1);
+                AddDescribedStats(ps, index, -1);
                 try {
                   QueryEngine.GetIndexFragmentation(connection, index);
                 }
                 finally {
-                  AddDescribedStats(index, 1);
+                  AddDescribedStats(ps, index, 1);
                 }
 
                 opw.Stop();
@@ -240,36 +293,38 @@ namespace SQLIndexManager {
               }
             }
             catch (Exception ex) {
-              _ps.Errors++;
+              ps.Errors++;
               Output.Current.Add($"Failed: {indexInfo ?? index.ToString()}", ex.Message);
             }
 
             if (progressWatch.ElapsedMilliseconds >= 150) {
-              _workerScan.ReportProgress(0);
+              progress.Report(ps.Snapshot());
               progressWatch.Restart();
             }
           }
 
-          _workerScan.ReportProgress(0);
-          _indexes.AddRange(idx);
+          progress.Report(ps.Snapshot());
+          scanned.AddRange(idx);
         }
       }
+
+      return null;
     }
 
-    private void AddDescribedStats(Index index, int sign) {
+    private static void AddDescribedStats(ProgressStatus ps, Index index, int sign) {
       if (index.Fragmentation == null) return;
 
-      _ps.Indexes += sign;
-      _ps.IndexesSize += sign * index.PagesCount;
-      _ps.SavedSpace += sign * index.UnusedPagesCount;
+      ps.Indexes += sign;
+      ps.IndexesSize += sign * index.PagesCount;
+      ps.SavedSpace += sign * index.UnusedPagesCount;
     }
 
-    private void AddDescribedStats(List<Index> indexes, int sign) {
+    private static void AddDescribedStats(ProgressStatus ps, List<Index> indexes, int sign) {
       foreach (Index index in indexes)
-        AddDescribedStats(index, sign);
+        AddDescribedStats(ps, index, sign);
     }
 
-    private void ScanIndexesFinish(object sender, RunWorkerCompletedEventArgs e) {
+    private void ScanIndexesFinish(List<Index> scanned) {
       taskbar.ProgressMode = TaskbarButtonProgressMode.NoProgress;
 
       buttonOptions.Enabled =
@@ -281,18 +336,14 @@ namespace SQLIndexManager {
 
       var o = Settings.Options;
 
-      List<Index> indexes = _indexes.Where(_ => _.Fragmentation >= (o.SkipOperation == IndexOp.IGNORE ? o.FirstThreshold : 0)
-                                         && _.PagesCount >= o.MinIndexSize.PageSize()
-                                         && _.PagesCount <= o.MaxIndexSize.PageSize())
-                                    .OrderBy(_ => _.Fragmentation < o.FirstThreshold && o.SkipOperation != o.FirstOperation
-                                                  ? 3
-                                                  :  _.Fragmentation < o.SecondThreshold && o.FirstOperation != o.SecondOperation
-                                                        ? 2 : 1 )
-                                    .ThenByDescending(_ => (_.Fragmentation + 0.1) * _.PagesCount).ToList();
+      List<Index> indexes = QueryEngine.OrderByPriority(
+                              scanned.Where(_ => _.Fragmentation >= (o.SkipOperation == IndexOp.IGNORE ? o.FirstThreshold : 0)
+                                              && _.PagesCount >= o.MinIndexSize.PageSize()
+                                              && _.PagesCount <= o.MaxIndexSize.PageSize()));
 
-      int processed = _indexes.Count;
-      _indexes.Clear();
-      _indexes.TrimExcess();
+      int processed = scanned.Count;
+      scanned.Clear();
+      scanned.TrimExcess();
 
       QueryEngine.UpdateFixType(indexes);
       QueryEngine.FindDublicateIndexes(indexes);
@@ -331,41 +382,10 @@ namespace SQLIndexManager {
       grid.DataSource = indexes;
     }
 
-    private void RefreshIndexes() {
-      if (_workerFix != null && _workerFix.IsBusy) return;
-
-      grid.DataSource = null;
-
-      RestoreSortRules();
-
-      view.OptionsBehavior.Editable = true;
-      view.OptionsSelection.MultiSelect = true;
-
-      HideSystemColumns();
-
-      buttonFix.Enabled =
-        buttonOptions.Enabled =
-            buttonDatabases.Enabled =
-              buttonRefreshIndex.Enabled =
-                buttonNewConnection.Enabled = false;
-
-      buttonStopScan.Visibility = BarItemVisibility.Always;
-      taskbar.ProgressMode = TaskbarButtonProgressMode.Indeterminate;
-
-      _indexes.Clear();
-      _ps = new ProgressStatus { Databases = Settings.ActiveHost.Databases.Count };
-      UpdateProgressStats();
-
-      _workerScan = new BackgroundWorker { WorkerSupportsCancellation = true, WorkerReportsProgress = true };
-      _workerScan.DoWork += ScanIndexes;
-      _workerScan.RunWorkerCompleted += ScanIndexesFinish;
-      _workerScan.ProgressChanged += ScanIndexesProgressChanged;
-      _workerScan.RunWorkerAsync();
-    }
-
     private ProgressStatus _ps;
 
-    private void ScanIndexesProgressChanged(object sender, ProgressChangedEventArgs e) {
+    private void ShowProgress(ProgressStatus snapshot) {
+      _ps = snapshot;
       UpdateProgressStats();
     }
 
@@ -394,8 +414,16 @@ namespace SQLIndexManager {
 
     #region Fix Indexes
 
-    private void buttonFix_ItemClick(object sender, ItemClickEventArgs e) {
-      if (_workerFix != null && _workerFix.IsBusy) return;
+    private sealed class FixProgress {
+      public int Position;
+      public ProgressStatus Status;
+    }
+
+    private CancellationTokenSource _fixCts;
+    private bool IsFixing => _fixCts != null;
+
+    private async void buttonFix_ItemClick(object sender, ItemClickEventArgs e) {
+      if (IsFixing || IsScanning) return;
 
       buttonFix.Enabled =
         buttonDatabases.Enabled =
@@ -408,21 +436,14 @@ namespace SQLIndexManager {
 
       List<Index> selIndex = ((List<Index>)view.DataSource).Where(_ => _.IsSelected && _.FixType != IndexOp.SKIP).ToList();
 
-      List<Index> fixIndex =
-          selIndex.Where(x => Settings.ActiveHost.Databases.Any(y => y == x.DatabaseName))
-                  .OrderBy(_ => _.Fragmentation < Settings.Options.FirstThreshold
-                                && Settings.Options.SkipOperation != Settings.Options.FirstOperation
-                    ? 3
-                    :  _.Fragmentation < Settings.Options.SecondThreshold
-                       && Settings.Options.FirstOperation != Settings.Options.SecondOperation
-                      ? 2 : 1 )
-                  .ThenByDescending(_ => (_.Fragmentation + 0.1) * _.PagesCount).ToList();
+      List<Index> fixIndex = QueryEngine.OrderByPriority(selIndex.Where(x => Settings.ActiveHost.Databases.Any(y => y == x.DatabaseName)));
 
-      _ps = new ProgressStatus
+      ProgressStatus ps = new ProgressStatus
                   {
                     Databases = fixIndex.Select(_ => _.DatabaseName).Distinct().Count(),
                     IndexesTotal = fixIndex.Count
                   };
+      _ps = ps.Snapshot();
       UpdateProgressStats();
 
       foreach (Index row in fixIndex) {
@@ -453,18 +474,39 @@ namespace SQLIndexManager {
       taskbar.ProgressMaximumValue = fixIndex.Count;
       taskbar.ProgressMode = TaskbarButtonProgressMode.Normal;
 
-      _workerFix = new BackgroundWorker { WorkerSupportsCancellation = true, WorkerReportsProgress = true };
-      _workerFix.DoWork += FixIndexes;
-      _workerFix.RunWorkerCompleted += FixIndexesFinish;
-      _workerFix.ProgressChanged += FixIndexesProgressChanged;
-      _workerFix.RunWorkerAsync(fixIndex);
+      IProgress<FixProgress> progress = new Progress<FixProgress>(FixIndexesProgressChanged);
+
+      _fixCts = new CancellationTokenSource();
+      CancellationToken token = _fixCts.Token;
+
+      Exception error = null;
+      try {
+        await Task.Run(() => FixIndexes(fixIndex, ps, token, progress));
+      }
+      catch (Exception ex) {
+        error = ex;
+      }
+      finally {
+        _fixCts.Dispose();
+        _fixCts = null;
+      }
+
+      if (IsDisposed) return;
+
+      _ps = ps;
+
+      if (error != null)
+        Utils.ShowErrorFrom(error);
+
+      FixIndexesFinish();
     }
 
-    private void FixIndexesProgressChanged(object sender, ProgressChangedEventArgs e) {
-      taskbar.ProgressCurrentValue = e.ProgressPercentage + 1;
+    private void FixIndexesProgressChanged(FixProgress p) {
+      _ps = p.Status;
+      taskbar.ProgressCurrentValue = p.Position + 1;
       UpdateProgressStats();
 
-      int rowHandle = view.GetRowHandle(e.ProgressPercentage);
+      int rowHandle = view.GetRowHandle(p.Position);
       if (rowHandle == GridControl.InvalidRowHandle)
         return;
 
@@ -476,26 +518,20 @@ namespace SQLIndexManager {
       view.RefreshRow(rowHandle);
     }
 
-    private BackgroundWorker _workerFix;
-
-    private void FixIndexes(object sender, DoWorkEventArgs e) {
-
-      List<Index> indexes = (List<Index>)e.Argument;
-
+    private static void FixIndexes(List<Index> indexes, ProgressStatus ps, CancellationToken token, IProgress<FixProgress> progress) {
       using (var connectionList = new ConnectionList(Settings.ActiveHost)) {
 
         for (int i = 0; i < indexes.Count; i++) {
           Index index = indexes[i];
-          if (_workerFix.CancellationPending) {
+          if (token.IsCancellationRequested) {
             Output.Current.Add("Canceled");
-            e.Cancel = true;
             return;
           }
 
           index.Progress = Icons.IconRun;
-          _ps.Indexes++;
-          _ps.IndexesSize += index.PagesCount;
-          _workerFix.ReportProgress(i, index);
+          ps.Indexes++;
+          ps.IndexesSize += index.PagesCount;
+          progress.Report(new FixProgress { Position = i, Status = ps.Snapshot() });
 
           Output.Current.AddCaption(index.ToString());
           Stopwatch watch = Stopwatch.StartNew();
@@ -509,7 +545,7 @@ namespace SQLIndexManager {
 
           index.Progress = Icons.IconOk;
           index.Duration = watch.ElapsedMilliseconds;
-          _ps.SavedSpace += (index.PagesCountBefore ?? 0);
+          ps.SavedSpace += (index.PagesCountBefore ?? 0);
 
           string indexInfo = index.ToString();
           Output.Current.Add(indexInfo, sql, index.Duration);
@@ -517,15 +553,15 @@ namespace SQLIndexManager {
           if (!string.IsNullOrEmpty(index.Error)) {
             Output.Current.Add(indexInfo, index.Error);
             index.Progress = Icons.IconError;
-            _ps.Errors++;
+            ps.Errors++;
           }
 
-          _workerFix.ReportProgress(i, index);
+          progress.Report(new FixProgress { Position = i, Status = ps.Snapshot() });
         }
       }
     }
 
-    private void FixIndexesFinish(object sender, RunWorkerCompletedEventArgs e) {
+    private void FixIndexesFinish() {
       taskbar.ProgressMaximumValue = 0;
       taskbar.ProgressCurrentValue = 0;
       taskbar.ProgressMode = TaskbarButtonProgressMode.NoProgress;
@@ -734,7 +770,7 @@ namespace SQLIndexManager {
     }
 
     private void GridSelectionChanged(object sender, SelectionChangedEventArgs e) {
-      if (_workerFix != null && _workerFix.IsBusy) return;
+      if (IsFixing) return;
 
       GridView obj = (GridView)sender;
 
@@ -1018,15 +1054,15 @@ namespace SQLIndexManager {
 
     private void ButtonStopScanClick(object sender, ItemClickEventArgs e) {
       Output.Current.Add("Canceling...");
+      _scanCts?.Cancel();
       QueryEngine.KillActiveSessions();
-      _workerScan.CancelAsync();
       buttonStopScan.Visibility = BarItemVisibility.Never;
     }
 
     private void ButtonStopFixClick(object sender, ItemClickEventArgs e) {
       Output.Current.Add("Canceling...");
+      _fixCts?.Cancel();
       QueryEngine.KillActiveSessions();
-      _workerFix.CancelAsync();
 
       buttonStopFix.Visibility =
         buttonAutoScroll.Visibility = BarItemVisibility.Never;
