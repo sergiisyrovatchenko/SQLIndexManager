@@ -28,6 +28,25 @@ namespace SQLIndexManager {
       return description;
     }
 
+    private static readonly string[] _indexOpDescriptions = BuildIndexOpDescriptions();
+
+    private static string[] BuildIndexOpDescriptions() {
+      IndexOp[] values = (IndexOp[])Enum.GetValues(typeof(IndexOp));
+      string[] descriptions = new string[values.Max(_ => (int)_) + 1];
+
+      foreach (IndexOp value in values)
+        descriptions[(int)value] = ((Enum)value).Description();
+
+      return descriptions;
+    }
+
+    public static string Description(this IndexOp value) {
+      int i = (int)value;
+      return i >= 0 && i < _indexOpDescriptions.Length && _indexOpDescriptions[i] != null
+               ? _indexOpDescriptions[i]
+               : ((Enum)value).Description();
+    }
+
     private static class EnumDescriptions<T> {
 
       public static readonly Dictionary<string, T> Values = Build();
