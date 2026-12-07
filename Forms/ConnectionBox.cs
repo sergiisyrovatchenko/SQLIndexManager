@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Data.SqlClient;
+using System.Threading;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
 using SQLIndexManager.Properties;
@@ -31,22 +31,52 @@ namespace SQLIndexManager {
 
     #region Connection
 
-    private ThreadWorker _worker;
+    private CancellationTokenSource _connecting;
 
-    private void TryOpenConnection() {
+    private async void TryOpenConnection() {
+      if (_connecting != null) return;
+
       UpdateControlUsage(false);
 
-      _worker = new ThreadWorker();
-      _worker.DoWork += OpenConnection;
-      _worker.RunWorkerCompleted += CheckConnection;
-      _worker.RunWorkerAsync();
+      CancellationTokenSource cts = new CancellationTokenSource();
+      _connecting = cts;
+
+      SqlConnection connection = Connection.Create(GetHost());
+      Exception error = null;
+
+      try {
+        await connection.OpenAsync(cts.Token);
+      }
+      catch (Exception ex) {
+        error = ex;
+      }
+
+      if (cts.IsCancellationRequested || IsDisposed) {
+        connection.Dispose();
+        cts.Dispose();
+        return;
+      }
+
+      _connecting = null;
+      cts.Dispose();
+      UpdateControlUsage(true);
+
+      if (error != null) {
+        connection.Dispose();
+        string errorMsg = error.Message.Replace(". ", "." + Environment.NewLine);
+        Output.Current.Add("Error", errorMsg);
+        XtraMessageBox.Show(this, errorMsg, error.Source, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        boxServer.Focus();
+        return;
+      }
+
+      CheckConnection(connection);
     }
 
     private void CancelConnection() {
-      if (_worker != null && _worker.IsBusy) {
-        _worker.RunWorkerCompleted -= CheckConnection;
-        _worker.Abort();
-        _worker.Dispose();
+      if (_connecting != null) {
+        _connecting.Cancel();
+        _connecting = null;
         UpdateControlUsage(true);
         boxServer.Focus();
       }
@@ -55,24 +85,14 @@ namespace SQLIndexManager {
       }
     }
 
-    private void OpenConnection(object sender, DoWorkEventArgs e) {
-      SqlConnection connection = Connection.Create(GetHost());
-      connection.Open();
-      e.Result = connection;
+    protected override void OnFormClosed(FormClosedEventArgs e) {
+      _connecting?.Cancel();
+      _connecting = null;
+      base.OnFormClosed(e);
     }
 
-    private void CheckConnection(object sender, RunWorkerCompletedEventArgs e) {
-      UpdateControlUsage(true);
-
-      if (e.Error != null) {
-        string errorMsg = e.Error.Message.Replace(". ", "." + Environment.NewLine);
-        Output.Current.Add("Error", errorMsg);
-        XtraMessageBox.Show(this, errorMsg, e.Error.Source, MessageBoxButtons.OK, MessageBoxIcon.Error);
-        boxServer.Focus();
-        return;
-      }
-
-      using (SqlConnection connection = (SqlConnection)e.Result) {
+    private void CheckConnection(SqlConnection opened) {
+      using (SqlConnection connection = opened) {
         try {
           _serverInfo = QueryEngine.GetServerInfo(connection);
         }
@@ -81,9 +101,6 @@ namespace SQLIndexManager {
           Output.Current.Add("Error", errorMsg);
           XtraMessageBox.Show(errorMsg, ex.Source, MessageBoxButtons.OK, MessageBoxIcon.Warning);
           return;
-        }
-        finally {
-          connection.Close();
         }
       }
 

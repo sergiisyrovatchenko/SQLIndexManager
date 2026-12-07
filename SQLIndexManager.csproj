@@ -99,9 +99,6 @@
     <Compile Include="Common\Icons.cs" />
     <Compile Include="Common\Output.cs" />
     <Compile Include="Common\UpdateCheck.cs" />
-    <Compile Include="Common\ThreadWorker.cs">
-      <SubType>Component</SubType>
-    </Compile>
     <Compile Include="Console\CmdArgument.cs" />
     <Compile Include="Console\CmdParser.cs" />
     <Compile Include="Console\CmdWorker.cs" />

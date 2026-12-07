@@ -6,7 +6,7 @@ using System.Threading;
 
 namespace SQLIndexManager {
 
-  public class ConnectionList : IDisposable {
+  public sealed class ConnectionList : IDisposable {
 
     bool _disposed;
     readonly IDictionary<string, SqlConnection> _databases = new Dictionary<string, SqlConnection>();
@@ -19,9 +19,15 @@ namespace SQLIndexManager {
     }
 
     public SqlConnection Get(string database) {
+      if (_disposed)
+        throw new ObjectDisposedException(nameof(ConnectionList));
+
       if (!_databases.TryGetValue(database, out SqlConnection connection))
         return null;
-      
+
+      if (connection.State.HasFlag(ConnectionState.Broken))
+        connection.Close();
+
       if (!connection.State.HasFlag(ConnectionState.Open)) {
         short retries = 0;
         while (true) {
@@ -35,6 +41,7 @@ namespace SQLIndexManager {
 
             if (retries > 2 || ex.Number == 4060) {
               _databases.Remove(database);
+              connection.Dispose();
               return null;
             }
 
@@ -49,28 +56,18 @@ namespace SQLIndexManager {
     }
 
     public void Dispose() {
-      Dispose(true);
-      GC.SuppressFinalize(this);
-    }
-
-    protected virtual void Dispose(bool disposing) {
       if (_disposed)
         return;
 
-      if (disposing) {
-        foreach (var item in _databases) {
-          SqlConnection connection = item.Value;
-          if (connection != null && connection.State.HasFlag(ConnectionState.Open)) {
-            connection.Close();
-          }
+      foreach (SqlConnection connection in _databases.Values) {
+        try {
+          connection?.Dispose();
         }
+        catch { }
       }
 
+      _databases.Clear();
       _disposed = true;
-    }
-
-    ~ConnectionList() {
-      Dispose(false);
     }
 
   }

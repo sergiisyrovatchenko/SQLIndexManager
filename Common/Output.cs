@@ -1,17 +1,24 @@
 ﻿using System;
 using System.IO;
+using System.Threading;
 using DevExpress.XtraBars;
 
 namespace SQLIndexManager {
 
   public class Output {
 
-    private static Output _log;
-    private BarStaticItem _control;
+    private static readonly Lazy<Output> _log = new Lazy<Output>(() => new Output(), LazyThreadSafetyMode.ExecutionAndPublication);
+
     private readonly object _sync = new object();
     private StreamWriter _writer;
 
-    public static Output Current => _log ?? (_log = new Output());
+    private BarStaticItem _control;
+    private System.Windows.Forms.Timer _timer;
+    private string _pendingCaption;
+
+    private const int CaptionInterval = 100;
+
+    public static Output Current => _log.Value;
 
     private Output() {
       if (File.Exists(AppInfo.LogFileName)) {
@@ -24,13 +31,27 @@ namespace SQLIndexManager {
 
     public void SetOutputControl(BarStaticItem control) {
       _control = control;
+
+      if (_timer == null) {
+        _timer = new System.Windows.Forms.Timer { Interval = CaptionInterval };
+        _timer.Tick += ShowPendingCaption;
+        _timer.Start();
+      }
+    }
+
+    private void ShowPendingCaption(object sender, EventArgs e) {
+      string caption = Interlocked.Exchange(ref _pendingCaption, null);
+      if (caption == null || _control == null) return;
+
+      try {
+        _control.Caption = caption;
+      }
+      catch { }
     }
 
     public void AddCaption(string message) {
-      try {
-        _control.Caption = message;
-      }
-      catch { }
+      if (_control != null)
+        Volatile.Write(ref _pendingCaption, message);
     }
 
     public void Add(string message, string message2 = null, long? elapsedMilliseconds = null) {
@@ -42,24 +63,19 @@ namespace SQLIndexManager {
         msg = $"Elapsed time: {duration:HH:mm:ss:fff}. {message}";
       }
 
-      try {
-        if (_control != null) {
-          _control.Caption = msg;
-        }
+      AddCaption(msg);
 
-        lock (_sync) {
-          try {
-            StreamWriter writer = GetWriter();
-            writer.WriteLine($"{now:HH:mm:ss.fff} - {msg}");
-            if (!string.IsNullOrEmpty(message2))
-              writer.WriteLine(message2);
-          }
-          catch {
-            CloseWriter();
-          }
+      lock (_sync) {
+        try {
+          StreamWriter writer = GetWriter();
+          writer.WriteLine($"{now:HH:mm:ss.fff} - {msg}");
+          if (!string.IsNullOrEmpty(message2))
+            writer.WriteLine(message2);
+        }
+        catch {
+          CloseWriter();
         }
       }
-      catch { }
     }
 
     private StreamWriter GetWriter() {

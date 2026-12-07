@@ -13,16 +13,24 @@ namespace SQLIndexManager {
       return new SqlCommand(query, connection) { CommandTimeout = Settings.Options.CommandTimeout };
     }
 
-    private static T Get<T>(this SqlDataReader reader, int ordinal) {
-      return (T)reader.GetValue(ordinal);
+    private static long? GetNullableInt64(this SqlDataReader reader, int ordinal) {
+      return reader.IsDBNull(ordinal) ? (long?)null : reader.GetInt64(ordinal);
     }
 
-    private static T? GetNullable<T>(this SqlDataReader reader, int ordinal) where T : struct {
-      return reader.IsDBNull(ordinal) ? (T?)null : (T)reader.GetValue(ordinal);
+    private static bool? GetNullableBoolean(this SqlDataReader reader, int ordinal) {
+      return reader.IsDBNull(ordinal) ? (bool?)null : reader.GetBoolean(ordinal);
+    }
+
+    private static double? GetNullableDouble(this SqlDataReader reader, int ordinal) {
+      return reader.IsDBNull(ordinal) ? (double?)null : reader.GetDouble(ordinal);
+    }
+
+    private static DateTime? GetNullableDateTime(this SqlDataReader reader, int ordinal) {
+      return reader.IsDBNull(ordinal) ? (DateTime?)null : reader.GetDateTime(ordinal);
     }
 
     private static string GetNullableString(this SqlDataReader reader, int ordinal) {
-      return reader.IsDBNull(ordinal) ? null : (string)reader.GetValue(ordinal);
+      return reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
     }
 
     public static List<Database> GetDatabases(SqlConnection connection) {
@@ -39,11 +47,11 @@ namespace SQLIndexManager {
         while (r.Read()) {
           dbs.Add(
             new Database {
-              DatabaseId    = r.Get<int>(databaseId),
+              DatabaseId    = r.GetInt32(databaseId),
               DatabaseName  = r.GetNullableString(databaseName),
               RecoveryModel = r.GetNullableString(recoveryModel),
               LogReuseWait  = r.GetNullableString(logReuseWait),
-              CreateDate    = r.Get<DateTime>(createDate)
+              CreateDate    = r.GetDateTime(createDate)
             }
           );
         }
@@ -68,11 +76,11 @@ namespace SQLIndexManager {
         int logUsedSize  = r.GetOrdinal(Resources.LogUsedSize);
 
         while (r.Read()) {
-          if (dbById.TryGetValue(r.Get<int>(databaseId), out Database db)) {
-            db.DataSize     = r.GetNullable<long>(dataSize) ?? 0;
-            db.DataUsedSize = r.GetNullable<long>(dataUsedSize) ?? 0;
-            db.LogSize      = r.GetNullable<long>(logSize) ?? 0;
-            db.LogUsedSize  = r.GetNullable<long>(logUsedSize) ?? 0;
+          if (dbById.TryGetValue(r.GetInt32(databaseId), out Database db)) {
+            db.DataSize     = r.GetNullableInt64(dataSize) ?? 0;
+            db.DataUsedSize = r.GetNullableInt64(dataUsedSize) ?? 0;
+            db.LogSize      = r.GetNullableInt64(logSize) ?? 0;
+            db.LogUsedSize  = r.GetNullableInt64(logUsedSize) ?? 0;
           }
         }
       }
@@ -90,7 +98,7 @@ namespace SQLIndexManager {
             di.Add(
               new DiskInfo {
                 Drive = r.GetNullableString(0),
-                FreeSpace = r.Get<int>(1)
+                FreeSpace = r.GetInt32(1)
               }
             );
           }
@@ -111,7 +119,7 @@ namespace SQLIndexManager {
         string productUpdateLevel = r.GetNullableString(r.GetOrdinal(Resources.ProductUpdateLevel));
         string edition = r.GetNullableString(r.GetOrdinal(Resources.Edition));
         string serverVersion = r.GetNullableString(r.GetOrdinal(Resources.ServerVersion));
-        bool isSysAdmin = r.GetNullable<bool>(r.GetOrdinal(Resources.IsSysAdmin)) ?? false;
+        bool isSysAdmin = r.GetNullableBoolean(r.GetOrdinal(Resources.IsSysAdmin)) ?? false;
 
         return new ServerInfo(serverName, productLevel, productUpdateLevel, edition, serverVersion, isSysAdmin);
       }
@@ -243,12 +251,12 @@ namespace SQLIndexManager {
             int majorVersion = Settings.ServerInfo.MajorVersion;
 
             while (r.Read()) {
-              IndexType indexType = (IndexType)r.Get<byte>(oIndexType);
+              IndexType indexType = (IndexType)r.GetByte(oIndexType);
               bool isOnlineRebuild = isOnlineRebuildAvailable;
 
               if (isOnlineRebuild) {
                 if (
-                     r.Get<bool>(oIsLobLegacy)
+                     r.GetBoolean(oIsLobLegacy)
                   ||
                      indexType == IndexType.CLUSTERED_COLUMNSTORE
                   ||
@@ -260,54 +268,54 @@ namespace SQLIndexManager {
                   isOnlineRebuild =
                          majorVersion > ServerVersion.Sql2008
                       ||
-                         (majorVersion == ServerVersion.Sql2008 && !r.Get<bool>(oIsLob));
+                         (majorVersion == ServerVersion.Sql2008 && !r.GetBoolean(oIsLob));
                 }
               }
 
-              DateTime? lastWrite = r.GetNullable<DateTime>(oLastWrite);
-              DateTime? lastRead = r.GetNullable<DateTime>(oLastRead);
+              DateTime? lastWrite = r.GetNullableDateTime(oLastWrite);
+              DateTime? lastRead = r.GetNullableDateTime(oLastRead);
 
               Index index = new Index {
                 DatabaseName         = databaseName,
-                ObjectId             = r.Get<int>(oObjectId),
-                IndexId              = r.Get<int>(oIndexId),
+                ObjectId             = r.GetInt32(oObjectId),
+                IndexId              = r.GetInt32(oIndexId),
                 IndexName            = r.GetNullableString(oIndexName),
                 ObjectName           = r.GetNullableString(oObjectName),
                 SchemaName           = r.GetNullableString(oSchemaName),
-                PagesCount           = r.Get<long>(oPagesCount),
-                UnusedPagesCount     = r.Get<long>(oUnusedPagesCount),
-                PartitionNumber      = r.Get<int>(oPartitionNumber),
-                RowsCount            = r.Get<long>(oRowsCount),
+                PagesCount           = r.GetInt64(oPagesCount),
+                UnusedPagesCount     = r.GetInt64(oUnusedPagesCount),
+                PartitionNumber      = r.GetInt32(oPartitionNumber),
+                RowsCount            = r.GetInt64(oRowsCount),
                 FileGroupName        = r.GetNullableString(oFileGroupName),
                 IndexType            = indexType,
-                IsPartitioned        = r.Get<bool>(oIsPartitioned),
-                IsUnique             = r.Get<bool>(oIsUnique),
-                IsPK                 = r.Get<bool>(oIsPK),
-                IsFiltered           = r.Get<bool>(oIsFiltered),
-                FillFactor           = r.Get<int>(oFillFactor),
-                IndexStats           = r.GetNullable<DateTime>(oIndexStats),
-                TotalUpdates         = r.GetNullable<long>(oTotalUpdates),
-                TotalSeeks           = r.GetNullable<long>(oTotalSeeks),
-                TotalScans           = r.GetNullable<long>(oTotalScans),
-                TotalLookups         = r.GetNullable<long>(oTotalLookups),
+                IsPartitioned        = r.GetBoolean(oIsPartitioned),
+                IsUnique             = r.GetBoolean(oIsUnique),
+                IsPK                 = r.GetBoolean(oIsPK),
+                IsFiltered           = r.GetBoolean(oIsFiltered),
+                FillFactor           = r.GetInt32(oFillFactor),
+                IndexStats           = r.GetNullableDateTime(oIndexStats),
+                TotalUpdates         = r.GetNullableInt64(oTotalUpdates),
+                TotalSeeks           = r.GetNullableInt64(oTotalSeeks),
+                TotalScans           = r.GetNullableInt64(oTotalScans),
+                TotalLookups         = r.GetNullableInt64(oTotalLookups),
                 LastWrite            = lastWrite,
                 LastRead             = lastRead,
                 LastUsage            = Nullable.Compare(lastWrite, lastRead) > 0 ? lastWrite : lastRead,
-                CreateDate           = r.Get<DateTime>(oCreateDate),
-                ModifyDate           = r.Get<DateTime>(oModifyDate),
-                DataCompression      = (DataCompression)r.Get<byte>(oDataCompression),
-                Fragmentation        = r.GetNullable<double>(oFragmentation),
-                PageSpaceUsed        = r.GetNullable<double>(oPageSpaceUsed),
-                IsTable              = r.Get<bool>(oIsTable),
-                IsFKs                = r.Get<bool>(oIsFKs),
-                IsAllowReorganize    = r.Get<bool>(oIsAllowPageLocks) && indexType != IndexType.HEAP,
+                CreateDate           = r.GetDateTime(oCreateDate),
+                ModifyDate           = r.GetDateTime(oModifyDate),
+                DataCompression      = (DataCompression)r.GetByte(oDataCompression),
+                Fragmentation        = r.GetNullableDouble(oFragmentation),
+                PageSpaceUsed        = r.GetNullableDouble(oPageSpaceUsed),
+                IsTable              = r.GetBoolean(oIsTable),
+                IsFKs                = r.GetBoolean(oIsFKs),
+                IsAllowReorganize    = r.GetBoolean(oIsAllowPageLocks) && indexType != IndexType.HEAP,
                 IsAllowOnlineRebuild = isOnlineRebuild,
-                IsAllowCompression   = isCompressionAvailable && !r.Get<bool>(oIsSparse),
+                IsAllowCompression   = isCompressionAvailable && !r.GetBoolean(oIsSparse),
                 IndexColumns         = r.GetNullableString(oIndexColumns),
                 IncludedColumns      = r.GetNullableString(oIncludedColumns),
-                IsNoRecompute        = r.GetNullable<bool>(oIsNoRecompute),
-                StatsSampled         = r.GetNullable<double>(oStatsSampled),
-                RowsSampled          = r.GetNullable<long>(oRowsSampled)
+                IsNoRecompute        = r.GetNullableBoolean(oIsNoRecompute),
+                StatsSampled         = r.GetNullableDouble(oStatsSampled),
+                RowsSampled          = r.GetNullableInt64(oRowsSampled)
               };
 
               indexes.Add(index);
@@ -349,25 +357,25 @@ namespace SQLIndexManager {
                                         .Replace("]", string.Empty)
                                         .Replace(" ", string.Empty).Truncate(240);
 
-              DateTime? lastRead = r.GetNullable<DateTime>(oLastRead);
+              DateTime? lastRead = r.GetNullableDateTime(oLastRead);
 
               Index index = new Index {
                 DatabaseName         = databaseName,
-                ObjectId             = r.Get<int>(oObjectId),
+                ObjectId             = r.GetInt32(oObjectId),
                 IndexName            = indexName,
                 ObjectName           = objName,
                 SchemaName           = r.GetNullableString(oSchemaName),
-                PagesCount           = r.Get<long>(oPagesCount),
-                RowsCount            = r.Get<long>(oRowsCount),
+                PagesCount           = r.GetInt64(oPagesCount),
+                RowsCount            = r.GetInt64(oRowsCount),
                 FileGroupName        = "PRIMARY",
                 IndexType            = IndexType.MISSING_INDEX,
-                IndexStats           = r.GetNullable<DateTime>(oIndexStats),
-                TotalSeeks           = r.GetNullable<long>(oTotalSeeks),
-                TotalScans           = r.GetNullable<long>(oTotalScans),
+                IndexStats           = r.GetNullableDateTime(oIndexStats),
+                TotalSeeks           = r.GetNullableInt64(oTotalSeeks),
+                TotalScans           = r.GetNullableInt64(oTotalScans),
                 LastRead             = lastRead,
                 LastUsage            = lastRead,
                 DataCompression      = DataCompression.NONE,
-                Fragmentation        = r.Get<double>(oFragmentation),
+                Fragmentation        = r.GetDouble(oFragmentation),
                 IsAllowOnlineRebuild = false,
                 IsAllowCompression   = isCompressionAvailable,
                 IndexColumns         = indexCols,
@@ -487,12 +495,12 @@ namespace SQLIndexManager {
           int oUnusedPagesCount = r.GetOrdinal(Resources.UnusedPagesCount);
 
           while (r.Read()) {
-            long key = ((long)r.Get<int>(oIndexId) << 32) | (uint)r.Get<int>(oPartitionNumber);
+            long key = ((long)r.GetInt32(oIndexId) << 32) | (uint)r.GetInt32(oPartitionNumber);
 
             if (partitions.TryGetValue(key, out Index idx)) {
-              idx.Fragmentation = r.Get<double>(oFragmentation);
-              idx.PagesCount = r.Get<long>(oPagesCount);
-              idx.UnusedPagesCount = r.Get<long>(oUnusedPagesCount);
+              idx.Fragmentation = r.GetDouble(oFragmentation);
+              idx.PagesCount = r.GetInt64(oPagesCount);
+              idx.UnusedPagesCount = r.GetInt64(oUnusedPagesCount);
             }
           }
         }

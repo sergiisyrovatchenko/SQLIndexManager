@@ -71,6 +71,7 @@ namespace SQLIndexManager {
 
     private void MainBox_FormClosing(object sender, FormClosingEventArgs e) {
       SaveLayout();
+      Settings.Save();
     }
 
     readonly Stream _defaultLayout = new MemoryStream();
@@ -285,6 +286,10 @@ namespace SQLIndexManager {
                                                         ? 2 : 1 )
                                     .ThenByDescending(_ => (_.Fragmentation + 0.1) * _.PagesCount).ToList();
 
+      int processed = _indexes.Count;
+      _indexes.Clear();
+      _indexes.TrimExcess();
+
       QueryEngine.UpdateFixType(indexes);
       QueryEngine.FindDublicateIndexes(indexes);
       QueryEngine.FindUnusedIndexes(indexes);
@@ -317,7 +322,7 @@ namespace SQLIndexManager {
       _ps.SavedSpace = indexes.Sum(_ => _.UnusedPagesCount);
       UpdateProgressStats();
 
-      Output.Current.Add($"Processed: {_indexes.Count}. Fragmented: {_ps.Indexes}{(_ps.Indexes == 0 ? ". No indexes found. Try searching again or change settings..." : string.Empty)}");
+      Output.Current.Add($"Processed: {processed}. Fragmented: {_ps.Indexes}{(_ps.Indexes == 0 ? ". No indexes found. Try searching again or change settings..." : string.Empty)}");
 
       grid.DataSource = indexes;
     }
@@ -347,7 +352,7 @@ namespace SQLIndexManager {
       _ps = new ProgressStatus { Databases = Settings.ActiveHost.Databases.Count };
       UpdateProgressStats();
 
-      _workerScan = new ThreadWorker() { WorkerSupportsCancellation = true, WorkerReportsProgress = true };
+      _workerScan = new BackgroundWorker { WorkerSupportsCancellation = true, WorkerReportsProgress = true };
       _workerScan.DoWork += ScanIndexes;
       _workerScan.RunWorkerCompleted += ScanIndexesFinish;
       _workerScan.ProgressChanged += ScanIndexesProgressChanged;
@@ -550,6 +555,7 @@ namespace SQLIndexManager {
           bool isDatabaseSelectionEqual = Settings.ActiveHost.Databases.OrderBy(t => t).SequenceEqual(dbs.OrderBy(t => t));
 
           Settings.ActiveHost.Databases = dbs;
+          Settings.Save();
 
           if (Settings.Options.ShowSettingsWhenConnectionChanged && (!isDatabaseSelectionEqual || isConnectionChanged)) {
             ShowSettingsBox();
@@ -574,6 +580,7 @@ namespace SQLIndexManager {
                                   && !string.Equals(host.Server, (lastHost ?? new Host()).Server, StringComparison.CurrentCultureIgnoreCase);
 
           Settings.ActiveHost = host;
+          Settings.Save();
           Text = host.Server.ToUpper();
 
           buttonDatabases.Enabled = true;
@@ -600,6 +607,7 @@ namespace SQLIndexManager {
       using (SettingsBox form = new SettingsBox()) {
         if (form.ShowDialog(this) == DialogResult.OK) {
           Settings.Options = form.GetSettings();
+          Settings.Save();
         }
       }
     }

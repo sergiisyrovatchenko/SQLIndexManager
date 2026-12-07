@@ -117,7 +117,7 @@ namespace SQLIndexManager {
       buttonRefresh.Enabled = false;
       TotalSize.Visible = DataSize.Visible = LogSize.Visible = DataFreeSize.Visible = LogFreeSize.Visible = !Settings.ServerInfo.IsAzure;
 
-      _workerScan = new ThreadWorker() { WorkerSupportsCancellation = true };
+      _workerScan = new BackgroundWorker { WorkerSupportsCancellation = true };
       _workerScan.DoWork += ScanDatabases;
       _workerScan.RunWorkerCompleted += ScanDatabasesFinish;
       _workerScan.RunWorkerAsync();
