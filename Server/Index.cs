@@ -42,15 +42,41 @@ namespace SQLIndexManager {
     public string IndexColumns { get; set; }
     public string IncludedColumns { get; set; }
 
-    public bool IsPartitioned { get; set; }
-    public bool IsUnique { get; set; }
-    public bool IsPK { get; set; }
-    public bool IsFiltered { get; set; }
-    public bool IsAllowReorganize { get; set; }
-    public bool IsAllowOnlineRebuild { get; set; }
-    public bool IsAllowCompression { get; set; }
-    public bool IsTable { get; set; }
-    public bool IsFKs { get; set; }
+    [Flags]
+    private enum Flags : ushort {
+      None                 = 0,
+      IsPartitioned        = 1 << 0,
+      IsUnique             = 1 << 1,
+      IsPK                 = 1 << 2,
+      IsFiltered           = 1 << 3,
+      IsAllowReorganize    = 1 << 4,
+      IsAllowOnlineRebuild = 1 << 5,
+      IsAllowCompression   = 1 << 6,
+      IsTable              = 1 << 7,
+      IsFKs                = 1 << 8,
+      IsSelected           = 1 << 9
+    }
+
+    private Flags _flags;
+
+    private bool Get(Flags flag) => (_flags & flag) != 0;
+
+    private void Set(Flags flag, bool value) {
+      if (value)
+        _flags |= flag;
+      else
+        _flags &= ~flag;
+    }
+
+    public bool IsPartitioned        { get => Get(Flags.IsPartitioned);        set => Set(Flags.IsPartitioned, value); }
+    public bool IsUnique             { get => Get(Flags.IsUnique);             set => Set(Flags.IsUnique, value); }
+    public bool IsPK                 { get => Get(Flags.IsPK);                 set => Set(Flags.IsPK, value); }
+    public bool IsFiltered           { get => Get(Flags.IsFiltered);           set => Set(Flags.IsFiltered, value); }
+    public bool IsAllowReorganize    { get => Get(Flags.IsAllowReorganize);    set => Set(Flags.IsAllowReorganize, value); }
+    public bool IsAllowOnlineRebuild { get => Get(Flags.IsAllowOnlineRebuild); set => Set(Flags.IsAllowOnlineRebuild, value); }
+    public bool IsAllowCompression   { get => Get(Flags.IsAllowCompression);   set => Set(Flags.IsAllowCompression, value); }
+    public bool IsTable              { get => Get(Flags.IsTable);              set => Set(Flags.IsTable, value); }
+    public bool IsFKs                { get => Get(Flags.IsFKs);                set => Set(Flags.IsFKs, value); }
     public bool IsColumnstore => (IndexType == IndexType.CLUSTERED_COLUMNSTORE || IndexType == IndexType.NONCLUSTERED_COLUMNSTORE);
 
     public string Error { get; set; }
@@ -58,7 +84,7 @@ namespace SQLIndexManager {
     public long? Duration { get; set; }
     public IndexOp FixType { get; set; }
     public WarningType? Warning { get; set; }
-    public bool IsSelected { get; set; }
+    public bool IsSelected           { get => Get(Flags.IsSelected);           set => Set(Flags.IsSelected, value); }
 
     public string GetQuery() {
       string sql = string.Empty;

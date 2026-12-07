@@ -38,6 +38,7 @@ namespace SQLIndexManager {
       popupIndexOperation.DataSource = Enum.GetValues(typeof(IndexOp)).Cast<IndexOp>().ToList();
 
       RestoreLayout();
+      GridMethod.ApplyDisplayFormats(view);
       ShowUpdate();
     }
 
@@ -102,17 +103,19 @@ namespace SQLIndexManager {
       HideSystemColumns();
 
       try {
-        using (StreamWriter file = new StreamWriter(new FileStream(AppInfo.LayoutFileName, FileMode.Create))) {
-          Stream str = new MemoryStream();
+        string layout;
+        using (MemoryStream str = new MemoryStream()) {
           view.SaveLayoutToStream(str);
           str.Seek(0, SeekOrigin.Begin);
-          StreamReader reader = new StreamReader(str);
-          string layout = reader.ReadToEnd();
-
-          file.Write(AES.Encrypt(layout));
-          file.Close();
-          Output.Current.Add($"Grid layout saved: {AppInfo.LayoutFileName}");
+          using (StreamReader reader = new StreamReader(str)) {
+            layout = reader.ReadToEnd();
+          }
         }
+
+        using (StreamWriter file = new StreamWriter(new FileStream(AppInfo.LayoutFileName, FileMode.Create))) {
+          file.Write(AES.Encrypt(layout));
+        }
+        Output.Current.Add($"Grid layout saved: {AppInfo.LayoutFileName}");
       }
       catch {
         Output.Current.Add("Failed to save layout");
@@ -201,7 +204,8 @@ namespace SQLIndexManager {
 
               if (index.IndexType == IndexType.CLUSTERED_COLUMNSTORE || index.IndexType == IndexType.NONCLUSTERED_COLUMNSTORE) {
                 if (!clid.Contains(index.ObjectId)) {
-                  Output.Current.AddCaption(index.ToString());
+                  indexInfo = index.ToString();
+                  Output.Current.AddCaption(indexInfo);
                   opw = Stopwatch.StartNew();
 
                   List<Index> objectIdx = objectIndexes[index.ObjectId];
@@ -460,18 +464,16 @@ namespace SQLIndexManager {
       taskbar.ProgressCurrentValue = e.ProgressPercentage + 1;
       UpdateProgressStats();
 
-      if (e.UserState != null && buttonAutoScroll.Down) {
-        Index index = (Index)e.UserState;
-        var rowHandle = view.FindRow(index);
-        if (rowHandle != GridControl.InvalidRowHandle) {
-          if (view.IsRowVisible(rowHandle) == RowVisibleState.Hidden) {
-            view.MoveNextPage();
-            view.MakeRowVisible(rowHandle);
-          }
-        }
+      int rowHandle = view.GetRowHandle(e.ProgressPercentage);
+      if (rowHandle == GridControl.InvalidRowHandle)
+        return;
+
+      if (buttonAutoScroll.Down && view.IsRowVisible(rowHandle) == RowVisibleState.Hidden) {
+        view.MoveNextPage();
+        view.MakeRowVisible(rowHandle);
       }
 
-      view.RefreshData();
+      view.RefreshRow(rowHandle);
     }
 
     private BackgroundWorker _workerFix;
@@ -504,14 +506,16 @@ namespace SQLIndexManager {
             sql = QueryEngine.FixIndex(connection, index);
           }
           watch.Stop();
-          Output.Current.Add(index.ToString(), sql, index.Duration);
 
           index.Progress = Icons.IconOk;
           index.Duration = watch.ElapsedMilliseconds;
           _ps.SavedSpace += (index.PagesCountBefore ?? 0);
 
+          string indexInfo = index.ToString();
+          Output.Current.Add(indexInfo, sql, index.Duration);
+
           if (!string.IsNullOrEmpty(index.Error)) {
-            Output.Current.Add(index.ToString(), index.Error);
+            Output.Current.Add(indexInfo, index.Error);
             index.Progress = Icons.IconError;
             _ps.Errors++;
           }
@@ -739,13 +743,19 @@ namespace SQLIndexManager {
         return;
       }
 
-      HashSet<int> rows = new HashSet<int>(obj.GetSelectedRows());
-      for (int i = 0; i < obj.DataRowCount; i++) {
-        if (obj.GetRow(i) is Index a)
-          a.IsSelected = rows.Contains(i);
+      if ((e.Action == CollectionChangeAction.Add || e.Action == CollectionChangeAction.Remove) && obj.IsDataRow(e.ControllerRow)) {
+        if (obj.GetRow(e.ControllerRow) is Index row)
+          row.IsSelected = e.Action == CollectionChangeAction.Add;
+      }
+      else {
+        HashSet<int> rows = new HashSet<int>(obj.GetSelectedRows());
+        for (int i = 0; i < obj.DataRowCount; i++) {
+          if (obj.GetRow(i) is Index a)
+            a.IsSelected = rows.Contains(i);
+        }
       }
 
-      buttonFix.Enabled = dataView.Exists(_ => _.IsSelected);
+      buttonFix.Enabled = obj.SelectedRowsCount > 0 || dataView.Exists(_ => _.IsSelected);
     }
 
     private void GridRowCountChanged(object sender, EventArgs e) {
@@ -876,6 +886,7 @@ namespace SQLIndexManager {
 
         view.RestoreLayoutFromStream(_defaultLayout);
         _defaultLayout.Seek(0, SeekOrigin.Begin);
+        GridMethod.ApplyDisplayFormats(view);
 
         Output.Current.Add("Default grid layout restored");
       }
@@ -1027,19 +1038,17 @@ namespace SQLIndexManager {
     }
 
     private void ButtonSaveFixClick(object sender, ItemClickEventArgs e) {
-      SaveFileDialog dialog = new SaveFileDialog {
+      using (SaveFileDialog dialog = new SaveFileDialog {
         Filter = @"SQL Files (*.sql)|*.sql|Text Files (*.txt)|*.txt|All Files (*.*)|*.*",
         FilterIndex = 0,
         RestoreDirectory = true
-      };
+      }) {
+        if (dialog.ShowDialog(this) == DialogResult.OK) {
+          string text = GetFixChanges();
 
-      if (dialog.ShowDialog() == DialogResult.OK) {
-        string text = GetFixChanges();
-
-        using (StreamWriter writer = new StreamWriter(dialog.OpenFile())) {
-          writer.WriteLine(text);
-          writer.Dispose();
-          writer.Close();
+          using (StreamWriter writer = new StreamWriter(dialog.OpenFile())) {
+            writer.WriteLine(text);
+          }
         }
       }
     }

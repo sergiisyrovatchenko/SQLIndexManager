@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
+using DevExpress.Utils;
+using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraGrid.Views.Grid.ViewInfo;
@@ -32,6 +34,29 @@ namespace SQLIndexManager {
       }
     }
 
+    public static void ApplyDisplayFormats(GridView view) {
+      foreach (GridColumn col in view.Columns) {
+        switch (col.FieldName) {
+          case "Fragmentation":
+          case "PageSpaceUsed":
+          case "StatsSampled":
+            col.DisplayFormat.FormatType = FormatType.Numeric;
+            col.DisplayFormat.FormatString = "{0:n1} % ";
+            break;
+
+          case "RowsCount":
+          case "RowsSampled":
+          case "TotalUpdates":
+          case "TotalScans":
+          case "TotalSeeks":
+          case "TotalLookups":
+            col.DisplayFormat.FormatType = FormatType.Numeric;
+            col.DisplayFormat.FormatString = "{0:n0} ";
+            break;
+        }
+      }
+    }
+
     public static void GridColumnDisplayText(object sender, CustomColumnDisplayTextEventArgs e) {
       switch (e.Column.FieldName) {
         case "TotalSize":
@@ -46,13 +71,6 @@ namespace SQLIndexManager {
             e.DisplayText = (Convert.ToDecimal(e.Value) * 8).FormatSize() + " ";
           break;
 
-        case "Fragmentation":
-        case "PageSpaceUsed":
-        case "StatsSampled":
-          if (e.Value != null)
-            e.DisplayText = $"{e.Value:n1} % ";
-          break;
-
         case "CreateDate":
         case "ModifyDate":
         case "IndexStats":
@@ -61,15 +79,6 @@ namespace SQLIndexManager {
         case "LastRead":
           if (e.Value != null)
             e.DisplayText = $"{((DateTime)e.Value).ToLocalTime():dd/MM/yy HH:mm}";
-          break;
-
-        case "RowsCount":
-        case "RowsSampled":
-        case "TotalUpdates":
-        case "TotalScans":
-        case "TotalSeeks":
-        case "TotalLookups":
-          e.DisplayText = $"{e.Value:n0} ";
           break;
 
         case "FixType":
