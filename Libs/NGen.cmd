@@ -1,5 +1,5 @@
 @echo off
-rem Compiles the DevExpress assemblies of this folder to native images (NGen), so that ExecutionPlan.Viewer starts
+rem Compiles the DevExpress assemblies of this folder to native images (NGen), so that application starts
 rem without compiling DevExpress on the fly. Needs administrator rights: run it as it is, it asks for them.
 rem Once per machine and per DevExpress version: an image serves only the very file it was made of.
 rem   NGen.cmd             makes the images
