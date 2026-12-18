@@ -33,7 +33,17 @@ jobs:
       - name: Build
         env:
           DevExpress_License: ${{ secrets.DEVEXPRESS_LICENSE }}
-        run: msbuild SQLIndexManager.sln -p:Configuration=Release "-p:Platform=Any CPU" -m -nologo
+        # DX1000/DX1001: no valid DevExpress license, the build fails instead of shipping a trial
+        run: msbuild SQLIndexManager.sln -p:Configuration=Release "-p:Platform=Any CPU" -m -nologo "-warnAsError:DX1000;DX1001"
+
+      # the license generator embeds TRIAL without a key and nothing at all when it is not connected
+      - name: Check DevExpress license
+        shell: powershell
+        run: |
+          $asm = [Reflection.Assembly]::LoadFrom((Resolve-Path 'Bin\SQLIndexManager.exe'))
+          $attr = [Reflection.CustomAttributeData]::GetCustomAttributes($asm) | Where-Object { $_.AttributeType.FullName -eq 'DevExpress.Licensing.DXLicenseInformationAttribute' }
+          if (-not $attr -or $attr.ConstructorArguments[0].Value -eq 'TRIAL') { throw 'DevExpress license is not embedded' }
+          'DevExpress license is embedded'
 
       - name: Read version
         id: version

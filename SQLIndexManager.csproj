@@ -91,6 +91,10 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <!-- DevExpress license generator: embeds the key (DevExpress_License or %AppData%\DevExpress) into the exe -->
+    <Analyzer Include="Libs\DevExpress.Generator.dll" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="Common\AES.cs" />
     <Compile Include="Common\AppInfo.cs" />
     <Compile Include="Common\GridMethod.cs">
@@ -190,7 +194,6 @@
     <EmbeddedResource Include="Forms\SplashScreenBox.resx">
       <DependentUpon>SplashScreenBox.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="Properties\licenses.licx" />
     <EmbeddedResource Include="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>
