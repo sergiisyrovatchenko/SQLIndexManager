@@ -1,4 +1,4 @@
-name: Build and sign
+name: Build and sign SQL Index Manager
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ on:
 
 permissions:
   contents: write
-  actions: read
+  actions: write # read for SignPath, write to delete the unsigned artifact
 
 env:
   SIGNPATH_ORGANIZATION_ID: eb276001-dc99-4e6b-8a2f-d5cd2489c5f6
@@ -71,16 +71,24 @@ jobs:
           "Status: $($sig.Status); Signer: $($sig.SignerCertificate.Subject)"
           if (-not $sig.SignerCertificate) { throw "SQLIndexManager.exe is not signed" }
 
-      - name: Pack signed build
-        shell: pwsh
-        run: Compress-Archive -Path signed/* -DestinationPath SQLIndexManager.zip
+      # SignPath has already taken it; only the signed build is kept
+      - name: Delete unsigned build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/${{ steps.upload-unsigned.outputs.artifact-id }}"
 
+      # the files themselves: GitHub zips the artifact once on download
       - name: Upload signed build
         uses: actions/upload-artifact@v7
         with:
-          name: SQLIndexManager-${{ steps.version.outputs.value }}
-          path: SQLIndexManager.zip
+          name: SQL Index Manager v${{ steps.version.outputs.value }}
+          path: signed/
           if-no-files-found: error
+
+      - name: Pack signed build for release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: Compress-Archive -Path signed/* -DestinationPath SQLIndexManager.zip
 
       - name: Create draft release
         if: startsWith(github.ref, 'refs/tags/')
