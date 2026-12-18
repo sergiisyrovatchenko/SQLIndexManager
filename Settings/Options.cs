@@ -238,6 +238,9 @@ namespace SQLIndexManager {
     [XmlAttribute]
     public ScanMode ScanMode;
 
+    [XmlIgnore]
+    public int ScanThreshold => SkipOperation == IndexOp.IGNORE ? FirstThreshold : 0;
+
     private IndexOp CheckAllowedIndexOp(IndexOp newValue, IndexOp oldValue, bool isSkip = false) {
       return (newValue == IndexOp.REBUILD 
            || newValue == IndexOp.REORGANIZE

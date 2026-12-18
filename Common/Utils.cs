@@ -9,7 +9,6 @@ namespace SQLIndexManager {
 
   public static class Utils {
 
-    // The server, when known, goes into the error report
     public static void ShowErrorFrom(Exception e, string message = "Error", ServerInfo serverInfo = null) {
       Output.Current.Add($"{message}: {e.Source}", e.Message);
       using (ErrorBox errorBox = new ErrorBox(e, serverInfo)) {
@@ -92,12 +91,8 @@ namespace SQLIndexManager {
       return string.Concat(value.Replace("], ", "],").Split(',').OrderBy(_ => _));
     }
 
-    public static string Left(this string value, int maxLength) {
-      if (string.IsNullOrEmpty(value))
-        return value;
-
-      maxLength = Math.Abs(maxLength);
-      return value.Length <= maxLength ? value : value.Substring(0, maxLength);
+    public static string SplitSentences(this string message) {
+      return message.Replace(". ", "." + Environment.NewLine);
     }
 
     public static List<string> RemoveInvalidTokens(this List<string> value) {

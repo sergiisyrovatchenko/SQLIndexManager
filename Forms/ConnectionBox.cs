@@ -63,7 +63,7 @@ namespace SQLIndexManager {
 
       if (error != null) {
         connection.Dispose();
-        string errorMsg = error.Message.Replace(". ", "." + Environment.NewLine);
+        string errorMsg = error.Message.SplitSentences();
         Output.Current.Add("Error", errorMsg);
         XtraMessageBox.Show(this, errorMsg, error.Source, MessageBoxButtons.OK, MessageBoxIcon.Error);
         boxServer.Focus();
@@ -97,7 +97,7 @@ namespace SQLIndexManager {
           _serverInfo = QueryEngine.GetServerInfo(connection);
         }
         catch (Exception ex) {
-          string errorMsg = ex.Message.Replace(". ", "." + Environment.NewLine);
+          string errorMsg = ex.Message.SplitSentences();
           Output.Current.Add("Error", errorMsg);
           XtraMessageBox.Show(errorMsg, ex.Source, MessageBoxButtons.OK, MessageBoxIcon.Warning);
           return;

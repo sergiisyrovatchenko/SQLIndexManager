@@ -97,9 +97,7 @@
   <ItemGroup>
     <Compile Include="Common\AES.cs" />
     <Compile Include="Common\AppInfo.cs" />
-    <Compile Include="Common\GridMethod.cs">
-      <SubType>Component</SubType>
-    </Compile>
+    <Compile Include="Common\GridMethod.cs" />
     <Compile Include="Common\Icons.cs" />
     <Compile Include="Common\Output.cs" />
     <Compile Include="Common\UpdateCheck.cs" />

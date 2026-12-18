@@ -105,7 +105,7 @@ namespace SQLIndexManager {
           host.ServerInfo = QueryEngine.GetServerInfo(connection);
         }
         catch (Exception ex) {
-          throw new ArgumentException(ex.Message.Replace(". ", "." + Environment.NewLine));
+          throw new ArgumentException(ex.Message.SplitSentences());
         }
         finally {
           connection.Close();

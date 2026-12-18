@@ -342,7 +342,7 @@ namespace SQLIndexManager {
       var o = Settings.Options;
 
       List<Index> indexes = QueryEngine.OrderByPriority(
-                              scanned.Where(_ => _.Fragmentation >= (o.SkipOperation == IndexOp.IGNORE ? o.FirstThreshold : 0)
+                              scanned.Where(_ => _.Fragmentation >= o.ScanThreshold
                                               && _.PagesCount >= o.MinIndexSize.PageSize()
                                               && _.PagesCount <= o.MaxIndexSize.PageSize()));
 

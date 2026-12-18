@@ -142,8 +142,6 @@ namespace SQLIndexManager {
         if (Settings.Options.ScanNonClusteredColumnstore) it.Add((int)IndexType.NONCLUSTERED_COLUMNSTORE);
       }
 
-      int threshold = Settings.Options.SkipOperation == IndexOp.IGNORE ? Settings.Options.FirstThreshold : 0;
-
       List<Index> indexes = new List<Index>();
 
       if (it.Count > 0) {
@@ -204,7 +202,7 @@ namespace SQLIndexManager {
                                     indexStats, ignoreReadOnlyFL, ignorePermissions, includeList, ignoreHeapWithCompression, statsInfo);
 
         using (SqlCommand cmd = CreateCommand(query, connection)) {
-          cmd.Parameters.Add(new SqlParameter("@Fragmentation",   SqlDbType.Float)         { Value = threshold });
+          cmd.Parameters.Add(new SqlParameter("@Fragmentation",   SqlDbType.Float)         { Value = Settings.Options.ScanThreshold });
           cmd.Parameters.Add(new SqlParameter("@MinIndexSize",    SqlDbType.BigInt)        { Value = Settings.Options.MinIndexSize.PageSize() });
           cmd.Parameters.Add(new SqlParameter("@MaxIndexSize",    SqlDbType.BigInt)        { Value = Settings.Options.MaxIndexSize.PageSize() });
           cmd.Parameters.Add(new SqlParameter("@PreDescribeSize", SqlDbType.BigInt)        { Value = Settings.Options.PreDescribeSize.PageSize() });
@@ -333,7 +331,7 @@ namespace SQLIndexManager {
       if (Settings.Options.ScanMissingIndex && !(serverInfo.IsAzure && connection.Database == Resources.DatamaseMaster)) {
 
         using (SqlCommand cmd = CreateCommand(Query.MissingIndex, connection)) {
-          cmd.Parameters.Add(new SqlParameter("@Fragmentation", SqlDbType.Float)  { Value = threshold });
+          cmd.Parameters.Add(new SqlParameter("@Fragmentation", SqlDbType.Float)  { Value = Settings.Options.ScanThreshold });
           cmd.Parameters.Add(new SqlParameter("@MinIndexSize",  SqlDbType.BigInt) { Value = Settings.Options.MinIndexSize.PageSize() });
           cmd.Parameters.Add(new SqlParameter("@MaxIndexSize",  SqlDbType.BigInt) { Value = Settings.Options.MaxIndexSize.PageSize() });
 
@@ -485,11 +483,9 @@ namespace SQLIndexManager {
           partitions.Add(key, ix);
       }
 
-      int threshold = Settings.Options.SkipOperation == IndexOp.IGNORE ? Settings.Options.FirstThreshold : 0;
-
       using (SqlCommand cmd = CreateCommand(Query.ColumnstoreIndexFragmentation, connection)) {
         cmd.Parameters.Add(new SqlParameter("@ObjectID",      SqlDbType.Int)    { Value = index.ObjectId });
-        cmd.Parameters.Add(new SqlParameter("@Fragmentation", SqlDbType.Float)  { Value = threshold });
+        cmd.Parameters.Add(new SqlParameter("@Fragmentation", SqlDbType.Float)  { Value = Settings.Options.ScanThreshold });
         cmd.Parameters.Add(new SqlParameter("@MinIndexSize",  SqlDbType.BigInt) { Value = Settings.Options.MinIndexSize.PageSize() });
         cmd.Parameters.Add(new SqlParameter("@MaxIndexSize",  SqlDbType.BigInt) { Value = Settings.Options.MaxIndexSize.PageSize() });
 
