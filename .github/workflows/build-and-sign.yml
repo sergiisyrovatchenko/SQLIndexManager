@@ -1,0 +1,89 @@
+name: Build and sign
+
+on:
+  workflow_dispatch:
+    inputs:
+      signing-policy:
+        description: SignPath signing policy
+        type: choice
+        options:
+          - test-signing
+          - release-signing
+        default: test-signing
+  push:
+    tags:
+      - '[0-9]*'
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  SIGNPATH_ORGANIZATION_ID: eb276001-dc99-4e6b-8a2f-d5cd2489c5f6
+  SIGNPATH_PROJECT_SLUG: SQLIndexManager
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: microsoft/setup-msbuild@v3
+
+      - name: Build
+        env:
+          DevExpress_License: ${{ secrets.DEVEXPRESS_LICENSE }}
+        run: msbuild SQLIndexManager.sln -p:Configuration=Release "-p:Platform=Any CPU" -m -nologo
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Item Bin/SQLIndexManager.exe).VersionInfo.FileVersion
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Upload unsigned build
+        id: upload-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: SQLIndexManager-unsigned
+          path: |
+            Bin/*
+            !Bin/*.pdb
+          if-no-files-found: error
+
+      - name: Sign with SignPath
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
+          # tag builds go to the policy chosen below; manual runs use the selected one
+          signing-policy-slug: ${{ github.event_name == 'workflow_dispatch' && inputs.signing-policy || 'test-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Verify signature
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature signed/SQLIndexManager.exe
+          "Status: $($sig.Status); Signer: $($sig.SignerCertificate.Subject)"
+          if (-not $sig.SignerCertificate) { throw "SQLIndexManager.exe is not signed" }
+
+      - name: Pack signed build
+        shell: pwsh
+        run: Compress-Archive -Path signed/* -DestinationPath SQLIndexManager.zip
+
+      - name: Upload signed build
+        uses: actions/upload-artifact@v7
+        with:
+          name: SQLIndexManager-${{ steps.version.outputs.value }}
+          path: SQLIndexManager.zip
+          if-no-files-found: error
+
+      - name: Create draft release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" SQLIndexManager.zip --draft --title "SQL Index Manager v${{ github.ref_name }}"

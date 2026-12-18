@@ -13,7 +13,7 @@ namespace SQLIndexManager {
       InitializeComponent();
 
       labelProductName.Text = AppInfo.Title;
-      labelProductDescription.Text = AppInfo.Product;
+      labelProductDescription.Text = AppInfo.Description;
       labelCopyright.Text = $"Copyright by {AppInfo.Copyright}";
       labelVersion.Text = AppInfo.Version;
     }

@@ -1,9 +1,10 @@
 ﻿using System.Reflection;
 
 [assembly: AssemblyTitle("SQL Index Manager")]
+[assembly: AssemblyDescription("Free GUI Tool for Index Maintenance on SQL Server and Azure")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Sergii Syrovatchenko")]
-[assembly: AssemblyProduct("Free GUI Tool for Index Maintenance on SQL Server and Azure")]
+[assembly: AssemblyProduct("SQL Index Manager")]
 [assembly: AssemblyCopyright("Sergii Syrovatchenko")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
