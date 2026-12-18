@@ -7,11 +7,8 @@ namespace SQLIndexManager {
 
   public partial class ErrorBox : XtraForm {
 
-    public ErrorBox(Exception ex) {
+    public ErrorBox(Exception ex, ServerInfo si) {
       InitializeComponent();
-
-      ServerInfo si = null;
-      try { si = Settings.ServerInfo; } catch { }
 
       edError.Text =
         $"Application has encountered an unexpected error{Environment.NewLine}" +

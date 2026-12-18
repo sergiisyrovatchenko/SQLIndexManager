@@ -9,6 +9,8 @@ namespace SQLIndexManager {
 
   public class CmdWorker {
 
+    private readonly Host _host;
+
     public CmdWorker(List<CmdArgument> args) {
       Host host = new Host();
       Settings.Options.IgnorePermissions = false;
@@ -113,19 +115,19 @@ namespace SQLIndexManager {
       if (host.ServerInfo.MajorVersion < ServerVersion.Sql2008)
         throw new ArgumentException(Resources.MinVersionMessage);
       else
-        Settings.ActiveHost = host;
+        _host = host;
     }
 
     public int FixIndexes() {
-      Output.Current.Add($"Host: {Settings.ActiveHost}");
+      Output.Current.Add($"Host: {_host}");
 
-      using (ConnectionList connectionList = new ConnectionList(Settings.ActiveHost)) {
+      using (ConnectionList connectionList = new ConnectionList(_host)) {
 
         List<Index> scanIndex = new List<Index>();
         Stopwatch watch;
         Stopwatch totalWatch = Stopwatch.StartNew();
 
-        foreach (var database in Settings.ActiveHost.Databases) {
+        foreach (var database in _host.Databases) {
           List<Index> idx = new List<Index>();
           watch = Stopwatch.StartNew();
           SqlConnection connection = connectionList.Get(database);
@@ -137,7 +139,7 @@ namespace SQLIndexManager {
           short retries = 0;
           while (true) {
             try {
-              idx = QueryEngine.GetIndexes(connection);
+              idx = QueryEngine.GetIndexes(connection, _host.ServerInfo);
               break;
             }
             catch (SqlException ex) {
@@ -214,7 +216,7 @@ namespace SQLIndexManager {
             watch = Stopwatch.StartNew();
             SqlConnection connection = connectionList.Get(ix.DatabaseName);
             if (connection != null) {
-              QueryEngine.FixIndex(connection, ix);
+              QueryEngine.FixIndex(connection, ix, _host.ServerInfo);
             }
             watch.Stop();
 

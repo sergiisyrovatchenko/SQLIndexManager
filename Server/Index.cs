@@ -86,7 +86,7 @@ namespace SQLIndexManager {
     public WarningType? Warning { get; set; }
     public bool IsSelected           { get => Get(Flags.IsSelected);           set => Set(Flags.IsSelected, value); }
 
-    public string GetQuery() {
+    public string GetQuery(ServerInfo serverInfo) {
       string sql = string.Empty;
       string indexName = IndexName.ToQuota();
       string objectName = $"{SchemaName.ToQuota()}.{ObjectName.ToQuota()}";
@@ -146,7 +146,7 @@ namespace SQLIndexManager {
 
             string onlineRebuild = "OFF";
             if (FixType == IndexOp.REBUILD_ONLINE || (Settings.Options.Online && IsAllowOnlineRebuild)) {
-              if (Settings.Options.WaitAtLowPriority && Settings.ServerInfo.MajorVersion >= ServerVersion.Sql2014)
+              if (Settings.Options.WaitAtLowPriority && serverInfo.MajorVersion >= ServerVersion.Sql2014)
                 onlineRebuild = "ON (" +
                                   $"WAIT_AT_LOW_PRIORITY (MAX_DURATION = {Settings.Options.MaxDuration} MINUTES, " +
                                   $"ABORT_AFTER_WAIT = {Settings.Options.AbortAfterWait}))";
@@ -184,7 +184,7 @@ namespace SQLIndexManager {
                     (!IsAllowCompression
                       ? ""
                       : $"DATA_COMPRESSION = {compression}, ") +
-                    (Settings.ServerInfo.MajorVersion <= ServerVersion.Sql2012 && IsPartitioned // 'ONLINE' is not a recognized ALTER INDEX REBUILD PARTITION option
+                    (serverInfo.MajorVersion <= ServerVersion.Sql2012 && IsPartitioned // 'ONLINE' is not a recognized ALTER INDEX REBUILD PARTITION option
                       ? ""
                       : $"ONLINE = {onlineRebuild}, ") +
                     $"MAXDOP = {Settings.Options.MaxDop});";

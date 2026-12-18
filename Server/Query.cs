@@ -811,6 +811,7 @@ SELECT @SQL = (
     WHERE [program_name] = @ApplicationName
         AND [status] = 'running'
         AND [session_id] != @@SPID
+        AND [session_id] IN ({0})
     FOR XML PATH(''), TYPE).value('(./text())[1]', 'NVARCHAR(MAX)')
 
 EXEC sys.sp_executesql @SQL

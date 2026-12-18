@@ -88,10 +88,10 @@ namespace SQLIndexManager {
       return dbs;
     }
 
-    public static List<DiskInfo> GetDiskInfo(SqlConnection connection) {
+    public static List<DiskInfo> GetDiskInfo(SqlConnection connection, ServerInfo serverInfo) {
       List<DiskInfo> di = new List<DiskInfo>();
 
-      if (!Settings.ServerInfo.IsAzure && Settings.ServerInfo.IsSysAdmin) {
+      if (!serverInfo.IsAzure && serverInfo.IsSysAdmin) {
         using (SqlCommand cmd = CreateCommand(Query.DiskInfo, connection))
         using (SqlDataReader r = cmd.ExecuteReader()) {
           while (r.Read()) {
@@ -106,6 +106,12 @@ namespace SQLIndexManager {
       }
 
       return di;
+    }
+
+    public static short GetSessionId(SqlConnection connection) {
+      using (SqlCommand cmd = CreateCommand("SELECT @@SPID", connection)) {
+        return (short)cmd.ExecuteScalar();
+      }
     }
 
     public static ServerInfo GetServerInfo(SqlConnection connection) {
@@ -125,13 +131,13 @@ namespace SQLIndexManager {
       }
     }
 
-    public static List<Index> GetIndexes(SqlConnection connection) {
+    public static List<Index> GetIndexes(SqlConnection connection, ServerInfo serverInfo) {
       List<int> it = new List<int>();
       if (Settings.Options.ScanHeap) it.Add((int)IndexType.HEAP);
       if (Settings.Options.ScanClusteredIndex) it.Add((int)IndexType.CLUSTERED);
       if (Settings.Options.ScanNonClusteredIndex) it.Add((int)IndexType.NONCLUSTERED);
 
-      if (Settings.ServerInfo.IsColumnstoreAvailable) {
+      if (serverInfo.IsColumnstoreAvailable) {
         if (Settings.Options.ScanClusteredColumnstore) it.Add((int)IndexType.CLUSTERED_COLUMNSTORE);
         if (Settings.Options.ScanNonClusteredColumnstore) it.Add((int)IndexType.NONCLUSTERED_COLUMNSTORE);
       }
@@ -143,14 +149,14 @@ namespace SQLIndexManager {
       if (it.Count > 0) {
 
         string lob = string.Empty;
-        if (Settings.ServerInfo.IsOnlineRebuildAvailable)
-          lob = Settings.ServerInfo.MajorVersion == ServerVersion.Sql2008 ? Query.Lob2008 : Query.Lob2012Plus;
+        if (serverInfo.IsOnlineRebuildAvailable)
+          lob = serverInfo.MajorVersion == ServerVersion.Sql2008 ? Query.Lob2008 : Query.Lob2012Plus;
 
-        string indexStats = Settings.ServerInfo.IsAzure && connection.Database == Resources.DatamaseMaster
+        string indexStats = serverInfo.IsAzure && connection.Database == Resources.DatamaseMaster
                               ? Query.IndexStatsAzureMaster
                               : Query.IndexStats;
 
-        string indexQuery = Settings.ServerInfo.MajorVersion == ServerVersion.Sql2008 ? Query.Index2008 : Query.Index2012Plus;
+        string indexQuery = serverInfo.MajorVersion == ServerVersion.Sql2008 ? Query.Index2008 : Query.Index2012Plus;
 
         List<string> excludeObjectMask = Settings.Options.ExcludeObject.Where(_ => _.Contains("%")).ToList();
         List<string> includeObjectMask = Settings.Options.IncludeObject.Where(_ => _.Contains("%")).ToList();
@@ -191,7 +197,7 @@ namespace SQLIndexManager {
         string ignorePermissions = Settings.Options.IgnorePermissions ? "" : "AND PERMISSIONS(i.[object_id]) & 2 = 2 ";
         string ignoreHeapWithCompression = Settings.Options.IgnoreHeapWithCompression ? "AND (i.[type] != 0 OR (i.[type] = 0 AND p.DataCompression = 0)) " : "";
 
-        string statsInfo = Settings.ServerInfo.IsFullStats ? Query.StatsFull : Query.StatsLite;
+        string statsInfo = serverInfo.IsFullStats ? Query.StatsFull : Query.StatsLite;
 
         string query = string.Format(Query.PreDescribeIndexes,
                                     string.Join(", ", it), excludeList, indexQuery, lob,
@@ -246,9 +252,9 @@ namespace SQLIndexManager {
             int oRowsSampled      = r.GetOrdinal(Resources.RowsSampled);
 
             string databaseName = connection.Database;
-            bool isOnlineRebuildAvailable = Settings.ServerInfo.IsOnlineRebuildAvailable;
-            bool isCompressionAvailable = Settings.ServerInfo.IsCompressionAvailable;
-            int majorVersion = Settings.ServerInfo.MajorVersion;
+            bool isOnlineRebuildAvailable = serverInfo.IsOnlineRebuildAvailable;
+            bool isCompressionAvailable = serverInfo.IsCompressionAvailable;
+            int majorVersion = serverInfo.MajorVersion;
 
             while (r.Read()) {
               IndexType indexType = (IndexType)r.GetByte(oIndexType);
@@ -324,7 +330,7 @@ namespace SQLIndexManager {
         }
       }
 
-      if (Settings.Options.ScanMissingIndex && !(Settings.ServerInfo.IsAzure && connection.Database == Resources.DatamaseMaster)) {
+      if (Settings.Options.ScanMissingIndex && !(serverInfo.IsAzure && connection.Database == Resources.DatamaseMaster)) {
 
         using (SqlCommand cmd = CreateCommand(Query.MissingIndex, connection)) {
           cmd.Parameters.Add(new SqlParameter("@Fragmentation", SqlDbType.Float)  { Value = threshold });
@@ -346,7 +352,7 @@ namespace SQLIndexManager {
             int oIncludedColumns = r.GetOrdinal(Resources.IncludedColumns);
 
             string databaseName = connection.Database;
-            bool isCompressionAvailable = Settings.ServerInfo.IsCompressionAvailable;
+            bool isCompressionAvailable = serverInfo.IsCompressionAvailable;
 
             while (r.Read()) {
               string indexCols = r.GetNullableString(oIndexColumns);
@@ -507,10 +513,10 @@ namespace SQLIndexManager {
       }
     }
 
-    public static string FixIndex(SqlConnection connection, Index ix) {
+    public static string FixIndex(SqlConnection connection, Index ix, ServerInfo serverInfo) {
       int indexId = ix.FixType == IndexOp.CREATE_COLUMNSTORE_INDEX && ix.IndexType == IndexType.HEAP ? 1 : ix.IndexId;
       string sql;
-      string query = ix.GetQuery();
+      string query = ix.GetQuery(serverInfo);
 
       if (ix.FixType == IndexOp.DISABLE_INDEX || ix.FixType == IndexOp.DROP_INDEX || ix.FixType == IndexOp.DROP_TABLE || ix.FixType == IndexOp.CREATE_INDEX) {
         sql = query;
@@ -519,7 +525,7 @@ namespace SQLIndexManager {
         string sqlInfo;
         if (ix.IsColumnstore)
           sqlInfo = Query.AfterFixColumnstoreIndex;
-        else if (Settings.ServerInfo.IsFullStats && (ix.IndexType == IndexType.CLUSTERED || ix.IndexType == IndexType.NONCLUSTERED) && !ix.IsPartitioned)
+        else if (serverInfo.IsFullStats && (ix.IndexType == IndexType.CLUSTERED || ix.IndexType == IndexType.NONCLUSTERED) && !ix.IsPartitioned)
           sqlInfo = Query.AfterFixIndexWithStats;
         else
           sqlInfo = Query.AfterFixIndex;
@@ -677,13 +683,15 @@ namespace SQLIndexManager {
       }
     }
 
-    public static void KillActiveSessions() {
-      if (!Settings.ServerInfo.IsSysAdmin) return;
+    // Kills only the running sessions of this connection list, not those of other scans of this process
+    public static void KillActiveSessions(Host host, ConnectionList connections) {
+      ICollection<short> sessions = connections.SessionIds;
+      if (!host.ServerInfo.IsSysAdmin || sessions.Count == 0) return;
 
-      using (SqlConnection connection = Connection.Create(Settings.ActiveHost)) {
+      using (SqlConnection connection = Connection.Create(host)) {
         try {
           connection.Open();
-          using (SqlCommand cmd = CreateCommand(Query.KillActiveSessions, connection)) {
+          using (SqlCommand cmd = CreateCommand(string.Format(Query.KillActiveSessions, string.Join(", ", sessions)), connection)) {
             cmd.Parameters.Add(new SqlParameter("@ApplicationName", SqlDbType.NVarChar, 128) { Value = AppInfo.ApplicationName });
             cmd.ExecuteNonQuery();
           }

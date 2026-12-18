@@ -10,25 +10,18 @@ namespace SQLIndexManager {
   public class Settings {
 
     private static GlobalSettings _current;
-    private static Host _activeHost;
     public static bool IgnoreFileSetting = false;
 
-    public static Host ActiveHost {
-      get => _activeHost;
-      set {
-        _activeHost = value;
-        
-        Host oldHost = _current.Hosts.FirstOrDefault(_ => string.Equals(_.Server, _activeHost.Server, StringComparison.CurrentCultureIgnoreCase));
-        if (oldHost != null) {
-          value.Databases = oldHost.Databases;
-        }
-
-        _current.Hosts.Remove(oldHost);
-        _current.Hosts.Insert(0, _activeHost);
+    // Puts the host first in the saved list; a server saved before keeps its databases
+    public static void AddRecentHost(Host host) {
+      Host oldHost = Instance.Hosts.FirstOrDefault(_ => string.Equals(_.Server, host.Server, StringComparison.CurrentCultureIgnoreCase));
+      if (oldHost != null) {
+        host.Databases = oldHost.Databases;
       }
-    }
 
-    public static ServerInfo ServerInfo => _activeHost.ServerInfo;
+      Instance.Hosts.Remove(oldHost);
+      Instance.Hosts.Insert(0, host);
+    }
 
     public static List<Host> Hosts {
       get => Instance.Hosts;

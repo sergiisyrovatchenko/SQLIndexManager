@@ -15,15 +15,18 @@ namespace SQLIndexManager {
 
   public partial class DatabaseBox : XtraForm {
 
-    public DatabaseBox() {
+    private readonly Host _host;
+
+    public DatabaseBox(Host host) {
       InitializeComponent();
       Text = Resources.DatabaseBoxTitle;
+      _host = host;
 
       view.CustomColumnDisplayText += GridMethod.GridColumnDisplayText;
       view.RowCellStyle += GridMethod.GridRowCellStyle;
       view.DoubleClick += GridMethod.GridDoubleClick;
 
-      if (Settings.ServerInfo.IsAzure) {
+      if (_host.ServerInfo.IsAzure) {
         TotalSize.Visible = DataSize.Visible = LogSize.Visible = DataFreeSize.Visible = LogFreeSize.Visible = false;
         view.SortInfo.Clear();
         view.SortInfo.Add(new GridColumnSortInfo(DatabaseName, ColumnSortOrder.Ascending));
@@ -61,20 +64,20 @@ namespace SQLIndexManager {
       public readonly List<KeyValuePair<string, Exception>> Errors = new List<KeyValuePair<string, Exception>>();
     }
 
-    private static ScanResult ScanDatabases() {
+    private static ScanResult ScanDatabases(Host host) {
       ScanResult result = new ScanResult();
 
-      using (SqlConnection connection = Connection.Create(Settings.ActiveHost)) {
+      using (SqlConnection connection = Connection.Create(host)) {
         try {
           connection.Open();
 
-          try { result.Disks = QueryEngine.GetDiskInfo(connection); }
+          try { result.Disks = QueryEngine.GetDiskInfo(connection, host.ServerInfo); }
           catch (Exception ex) { result.Errors.Add(new KeyValuePair<string, Exception>("Refresh disk info failed", ex)); }
 
           try { result.Databases = QueryEngine.GetDatabases(connection); }
           catch (Exception ex) { result.Errors.Add(new KeyValuePair<string, Exception>("Refresh databases failed", ex)); }
 
-          if (result.Databases.Count > 0 && !Settings.ServerInfo.IsAzure) {
+          if (result.Databases.Count > 0 && !host.ServerInfo.IsAzure) {
             try { QueryEngine.RefreshDatabaseSize(connection, result.Databases); }
             catch (Exception ex) { result.Errors.Add(new KeyValuePair<string, Exception>("Refresh database sizes failed", ex)); }
           }
@@ -102,7 +105,7 @@ namespace SQLIndexManager {
 
         grid.DataSource = _databases;
 
-        foreach (string db in Settings.ActiveHost.Databases) {
+        foreach (string db in _host.Databases) {
           int index = view.LocateByValue(DatabaseName.FieldName, db);
           view.SelectRow(index);
         }
@@ -122,11 +125,11 @@ namespace SQLIndexManager {
       _ts = Stopwatch.StartNew();
       buttonOK.Enabled = false;
       buttonRefresh.Enabled = false;
-      TotalSize.Visible = DataSize.Visible = LogSize.Visible = DataFreeSize.Visible = LogFreeSize.Visible = !Settings.ServerInfo.IsAzure;
+      TotalSize.Visible = DataSize.Visible = LogSize.Visible = DataFreeSize.Visible = LogFreeSize.Visible = !_host.ServerInfo.IsAzure;
 
       ScanResult result;
       try {
-        result = await Task.Run(() => ScanDatabases());
+        result = await Task.Run(() => ScanDatabases(_host));
       }
       finally {
         _scanning = false;
@@ -135,7 +138,7 @@ namespace SQLIndexManager {
       if (IsDisposed) return;
 
       foreach (KeyValuePair<string, Exception> error in result.Errors)
-        Utils.ShowErrorFrom(error.Value, error.Key);
+        Utils.ShowErrorFrom(error.Value, error.Key, _host.ServerInfo);
 
       _disks = result.Disks;
       _databases = result.Databases;

@@ -134,6 +134,9 @@ namespace SQLIndexManager {
     private CancellationTokenSource _scanCts;
     private bool IsScanning => _scanCts != null;
 
+    // Connections of the running scan or fix: Stop kills their sessions
+    private ConnectionList _connections;
+
     private async void RefreshIndexes() {
       if (IsScanning || IsFixing) return;
 
@@ -155,7 +158,7 @@ namespace SQLIndexManager {
       buttonStopScan.Visibility = BarItemVisibility.Always;
       taskbar.ProgressMode = TaskbarButtonProgressMode.Indeterminate;
 
-      ProgressStatus ps = new ProgressStatus { Databases = Settings.ActiveHost.Databases.Count };
+      ProgressStatus ps = new ProgressStatus { Databases = _host.Databases.Count };
       _ps = ps.Snapshot();
       UpdateProgressStats();
 
@@ -165,9 +168,11 @@ namespace SQLIndexManager {
 
       _scanCts = new CancellationTokenSource();
       CancellationToken token = _scanCts.Token;
+      Host host = _host;
 
       try {
-        error = await Task.Run(() => ScanIndexes(scanned, ps, token, progress));
+        ConnectionList connections = _connections = new ConnectionList(host);
+        error = await Task.Run(() => ScanIndexes(host, connections, scanned, ps, token, progress));
       }
       catch (Exception ex) {
         error = ex;
@@ -175,6 +180,8 @@ namespace SQLIndexManager {
       finally {
         _scanCts.Dispose();
         _scanCts = null;
+        _connections?.Dispose();
+        _connections = null;
       }
 
       if (IsDisposed) return;
@@ -182,130 +189,128 @@ namespace SQLIndexManager {
       _ps = ps;
 
       if (error != null)
-        Utils.ShowErrorFrom(error);
+        Utils.ShowErrorFrom(error, serverInfo: host.ServerInfo);
 
       ScanIndexesFinish(scanned);
     }
 
-    private static Exception ScanIndexes(List<Index> scanned, ProgressStatus ps, CancellationToken token, IProgress<ProgressStatus> progress) {
-      using (ConnectionList connectionList = new ConnectionList(Settings.ActiveHost)) {
-        foreach (var database in Settings.ActiveHost.Databases) {
-          List<Index> idx = new List<Index>();
+    private static Exception ScanIndexes(Host host, ConnectionList connectionList, List<Index> scanned, ProgressStatus ps, CancellationToken token, IProgress<ProgressStatus> progress) {
+      foreach (var database in host.Databases) {
+        List<Index> idx = new List<Index>();
 
-          if (token.IsCancellationRequested)
-            return null;
+        if (token.IsCancellationRequested)
+          return null;
 
-          SqlConnection connection = connectionList.Get(database);
-          if (connection == null) continue;
+        SqlConnection connection = connectionList.Get(database);
+        if (connection == null) continue;
 
-          Output.Current.Add($"Describe: {database}");
-          Stopwatch opw = Stopwatch.StartNew();
+        Output.Current.Add($"Describe: {database}");
+        Stopwatch opw = Stopwatch.StartNew();
 
-          short retries = 0;
-          while (true) {
-            try {
-              idx = QueryEngine.GetIndexes(connection);
-              break;
-            }
-            catch (SqlException ex) {
-              ps.Errors++;
-
-              if (ex.Message.Contains("kill")) {
-                Output.Current.Add($"Cancel: {ex.Source}", ex.Message);
-                return null;
-              }
-
-              if (!ex.Message.Contains("timeout"))
-                return ex;
-
-              Output.Current.Add($"Pre-describe #{retries} failed: {database}. Rescan...", ex.Message);
-              retries++;
-
-              if (retries > 2)
-                break;
-            }
+        short retries = 0;
+        while (true) {
+          try {
+            idx = QueryEngine.GetIndexes(connection, host.ServerInfo);
+            break;
           }
+          catch (SqlException ex) {
+            ps.Errors++;
 
-          opw.Stop();
-          Output.Current.Add($"Pre-describe: {(idx.Count(_ => _.Fragmentation != null))}. " +
-                             $"Post-describe: {(idx.Count(_ => _.Fragmentation == null))}", null, opw.ElapsedMilliseconds);
+            if (ex.Message.Contains("kill")) {
+              Output.Current.Add($"Cancel: {ex.Source}", ex.Message);
+              return null;
+            }
 
-          HashSet<int> clid = new HashSet<int>();
-          Dictionary<int, List<Index>> objectIndexes = idx.GroupBy(_ => _.ObjectId).ToDictionary(_ => _.Key, _ => _.ToList());
+            if (!ex.Message.Contains("timeout"))
+              return ex;
 
-          ps.IndexesTotal = idx.Count;
-          ps.Indexes = 0;
-          ps.IndexesSize = 0;
-          ps.SavedSpace = 0;
-          AddDescribedStats(ps, idx, 1);
+            Output.Current.Add($"Pre-describe #{retries} failed: {database}. Rescan...", ex.Message);
+            retries++;
 
-          Stopwatch progressWatch = Stopwatch.StartNew();
+            if (retries > 2)
+              break;
+          }
+        }
 
-          foreach (Index index in idx.Where(_ => _.Fragmentation == null)
-                                     .OrderBy(_ => _.ObjectId)
-                                     .ThenBy(_ => _.IndexId)
-                                     .ThenBy(_ => _.PartitionNumber)) {
-            string indexInfo = null;
-            try {
-              if (token.IsCancellationRequested) {
-                scanned.AddRange(idx);
-                return null;
-              }
+        opw.Stop();
+        Output.Current.Add($"Pre-describe: {(idx.Count(_ => _.Fragmentation != null))}. " +
+                           $"Post-describe: {(idx.Count(_ => _.Fragmentation == null))}", null, opw.ElapsedMilliseconds);
 
-              connection = connectionList.Get(database);
-              if (connection == null) break;
+        HashSet<int> clid = new HashSet<int>();
+        Dictionary<int, List<Index>> objectIndexes = idx.GroupBy(_ => _.ObjectId).ToDictionary(_ => _.Key, _ => _.ToList());
 
-              if (index.IndexType == IndexType.CLUSTERED_COLUMNSTORE || index.IndexType == IndexType.NONCLUSTERED_COLUMNSTORE) {
-                if (!clid.Contains(index.ObjectId)) {
-                  indexInfo = index.ToString();
-                  Output.Current.AddCaption(indexInfo);
-                  opw = Stopwatch.StartNew();
+        ps.IndexesTotal = idx.Count;
+        ps.Indexes = 0;
+        ps.IndexesSize = 0;
+        ps.SavedSpace = 0;
+        AddDescribedStats(ps, idx, 1);
 
-                  List<Index> objectIdx = objectIndexes[index.ObjectId];
-                  AddDescribedStats(ps, objectIdx, -1);
-                  try {
-                    QueryEngine.GetColumnstoreFragmentation(connection, index, objectIdx);
-                  }
-                  finally {
-                    AddDescribedStats(ps, objectIdx, 1);
-                  }
-                  clid.Add(index.ObjectId);
+        Stopwatch progressWatch = Stopwatch.StartNew();
 
-                  opw.Stop();
-                  Output.Current.Add(index.ToString(), null, opw.ElapsedMilliseconds);
-                }
-              }
-              else {
+        foreach (Index index in idx.Where(_ => _.Fragmentation == null)
+                                   .OrderBy(_ => _.ObjectId)
+                                   .ThenBy(_ => _.IndexId)
+                                   .ThenBy(_ => _.PartitionNumber)) {
+          string indexInfo = null;
+          try {
+            if (token.IsCancellationRequested) {
+              scanned.AddRange(idx);
+              return null;
+            }
+
+            connection = connectionList.Get(database);
+            if (connection == null) break;
+
+            if (index.IndexType == IndexType.CLUSTERED_COLUMNSTORE || index.IndexType == IndexType.NONCLUSTERED_COLUMNSTORE) {
+              if (!clid.Contains(index.ObjectId)) {
                 indexInfo = index.ToString();
                 Output.Current.AddCaption(indexInfo);
                 opw = Stopwatch.StartNew();
 
-                AddDescribedStats(ps, index, -1);
+                List<Index> objectIdx = objectIndexes[index.ObjectId];
+                AddDescribedStats(ps, objectIdx, -1);
                 try {
-                  QueryEngine.GetIndexFragmentation(connection, index);
+                  QueryEngine.GetColumnstoreFragmentation(connection, index, objectIdx);
                 }
                 finally {
-                  AddDescribedStats(ps, index, 1);
+                  AddDescribedStats(ps, objectIdx, 1);
                 }
+                clid.Add(index.ObjectId);
 
                 opw.Stop();
-                Output.Current.Add(indexInfo, null, opw.ElapsedMilliseconds);
+                Output.Current.Add(index.ToString(), null, opw.ElapsedMilliseconds);
               }
             }
-            catch (Exception ex) {
-              ps.Errors++;
-              Output.Current.Add($"Failed: {indexInfo ?? index.ToString()}", ex.Message);
-            }
+            else {
+              indexInfo = index.ToString();
+              Output.Current.AddCaption(indexInfo);
+              opw = Stopwatch.StartNew();
 
-            if (progressWatch.ElapsedMilliseconds >= 150) {
-              progress.Report(ps.Snapshot());
-              progressWatch.Restart();
+              AddDescribedStats(ps, index, -1);
+              try {
+                QueryEngine.GetIndexFragmentation(connection, index);
+              }
+              finally {
+                AddDescribedStats(ps, index, 1);
+              }
+
+              opw.Stop();
+              Output.Current.Add(indexInfo, null, opw.ElapsedMilliseconds);
             }
           }
+          catch (Exception ex) {
+            ps.Errors++;
+            Output.Current.Add($"Failed: {indexInfo ?? index.ToString()}", ex.Message);
+          }
 
-          progress.Report(ps.Snapshot());
-          scanned.AddRange(idx);
+          if (progressWatch.ElapsedMilliseconds >= 150) {
+            progress.Report(ps.Snapshot());
+            progressWatch.Restart();
+          }
         }
+
+        progress.Report(ps.Snapshot());
+        scanned.AddRange(idx);
       }
 
       return null;
@@ -436,7 +441,7 @@ namespace SQLIndexManager {
 
       List<Index> selIndex = ((List<Index>)view.DataSource).Where(_ => _.IsSelected && _.FixType != IndexOp.SKIP).ToList();
 
-      List<Index> fixIndex = QueryEngine.OrderByPriority(selIndex.Where(x => Settings.ActiveHost.Databases.Any(y => y == x.DatabaseName)));
+      List<Index> fixIndex = QueryEngine.OrderByPriority(selIndex.Where(x => _host.Databases.Any(y => y == x.DatabaseName)));
 
       ProgressStatus ps = new ProgressStatus
                   {
@@ -478,10 +483,12 @@ namespace SQLIndexManager {
 
       _fixCts = new CancellationTokenSource();
       CancellationToken token = _fixCts.Token;
+      Host host = _host;
 
       Exception error = null;
       try {
-        await Task.Run(() => FixIndexes(fixIndex, ps, token, progress));
+        ConnectionList connections = _connections = new ConnectionList(host);
+        await Task.Run(() => FixIndexes(host, connections, fixIndex, ps, token, progress));
       }
       catch (Exception ex) {
         error = ex;
@@ -489,6 +496,8 @@ namespace SQLIndexManager {
       finally {
         _fixCts.Dispose();
         _fixCts = null;
+        _connections?.Dispose();
+        _connections = null;
       }
 
       if (IsDisposed) return;
@@ -496,7 +505,7 @@ namespace SQLIndexManager {
       _ps = ps;
 
       if (error != null)
-        Utils.ShowErrorFrom(error);
+        Utils.ShowErrorFrom(error, serverInfo: host.ServerInfo);
 
       FixIndexesFinish();
     }
@@ -518,46 +527,43 @@ namespace SQLIndexManager {
       view.RefreshRow(rowHandle);
     }
 
-    private static void FixIndexes(List<Index> indexes, ProgressStatus ps, CancellationToken token, IProgress<FixProgress> progress) {
-      using (var connectionList = new ConnectionList(Settings.ActiveHost)) {
-
-        for (int i = 0; i < indexes.Count; i++) {
-          Index index = indexes[i];
-          if (token.IsCancellationRequested) {
-            Output.Current.Add("Canceled");
-            return;
-          }
-
-          index.Progress = Icons.IconRun;
-          ps.Indexes++;
-          ps.IndexesSize += index.PagesCount;
-          progress.Report(new FixProgress { Position = i, Status = ps.Snapshot() });
-
-          Output.Current.AddCaption(index.ToString());
-          Stopwatch watch = Stopwatch.StartNew();
-
-          string sql = string.Empty;
-          SqlConnection connection = connectionList.Get(index.DatabaseName);
-          if (connection != null) {
-            sql = QueryEngine.FixIndex(connection, index);
-          }
-          watch.Stop();
-
-          index.Progress = Icons.IconOk;
-          index.Duration = watch.ElapsedMilliseconds;
-          ps.SavedSpace += (index.PagesCountBefore ?? 0);
-
-          string indexInfo = index.ToString();
-          Output.Current.Add(indexInfo, sql, index.Duration);
-
-          if (!string.IsNullOrEmpty(index.Error)) {
-            Output.Current.Add(indexInfo, index.Error);
-            index.Progress = Icons.IconError;
-            ps.Errors++;
-          }
-
-          progress.Report(new FixProgress { Position = i, Status = ps.Snapshot() });
+    private static void FixIndexes(Host host, ConnectionList connectionList, List<Index> indexes, ProgressStatus ps, CancellationToken token, IProgress<FixProgress> progress) {
+      for (int i = 0; i < indexes.Count; i++) {
+        Index index = indexes[i];
+        if (token.IsCancellationRequested) {
+          Output.Current.Add("Canceled");
+          return;
         }
+
+        index.Progress = Icons.IconRun;
+        ps.Indexes++;
+        ps.IndexesSize += index.PagesCount;
+        progress.Report(new FixProgress { Position = i, Status = ps.Snapshot() });
+
+        Output.Current.AddCaption(index.ToString());
+        Stopwatch watch = Stopwatch.StartNew();
+
+        string sql = string.Empty;
+        SqlConnection connection = connectionList.Get(index.DatabaseName);
+        if (connection != null) {
+          sql = QueryEngine.FixIndex(connection, index, host.ServerInfo);
+        }
+        watch.Stop();
+
+        index.Progress = Icons.IconOk;
+        index.Duration = watch.ElapsedMilliseconds;
+        ps.SavedSpace += (index.PagesCountBefore ?? 0);
+
+        string indexInfo = index.ToString();
+        Output.Current.Add(indexInfo, sql, index.Duration);
+
+        if (!string.IsNullOrEmpty(index.Error)) {
+          Output.Current.Add(indexInfo, index.Error);
+          index.Progress = Icons.IconError;
+          ps.Errors++;
+        }
+
+        progress.Report(new FixProgress { Position = i, Status = ps.Snapshot() });
       }
     }
 
@@ -584,17 +590,20 @@ namespace SQLIndexManager {
 
     #region Dialogs
 
+    // The server of this window, chosen in the connection dialog
+    private Host _host;
+
     private void MainBox_Shown(object sender, EventArgs e) {
       ShowConnectionBox();
     }
 
     private void ShowDatabaseBox(bool isConnectionChanged) {
-      using (DatabaseBox form = new DatabaseBox()) {
+      using (DatabaseBox form = new DatabaseBox(_host)) {
         if (form.ShowDialog(this) == DialogResult.OK) {
           List<string> dbs = form.GetDatabases();
-          bool isDatabaseSelectionEqual = Settings.ActiveHost.Databases.OrderBy(t => t).SequenceEqual(dbs.OrderBy(t => t));
+          bool isDatabaseSelectionEqual = _host.Databases.OrderBy(t => t).SequenceEqual(dbs.OrderBy(t => t));
 
-          Settings.ActiveHost.Databases = dbs;
+          _host.Databases = dbs;
           Settings.Save();
 
           if (Settings.Options.ShowSettingsWhenConnectionChanged && (!isDatabaseSelectionEqual || isConnectionChanged)) {
@@ -604,7 +613,7 @@ namespace SQLIndexManager {
           RefreshIndexes();
         }
         else {
-          labelDatabases.Caption = Settings.ActiveHost.Databases.Count.ToString();
+          labelDatabases.Caption = _host.Databases.Count.ToString();
           labelDatabases.Visibility = BarItemVisibility.Always;
         }
       }
@@ -616,11 +625,12 @@ namespace SQLIndexManager {
           Host host = form.GetHost();
           Host lastHost = Settings.Hosts[0];
 
-          bool isConnectionChanged = !string.Equals(host.Server, (Settings.ActiveHost ?? new Host()).Server, StringComparison.CurrentCultureIgnoreCase)
+          bool isConnectionChanged = !string.Equals(host.Server, (_host ?? new Host()).Server, StringComparison.CurrentCultureIgnoreCase)
                                   && !string.Equals(host.Server, (lastHost ?? new Host()).Server, StringComparison.CurrentCultureIgnoreCase);
 
-          Settings.ActiveHost = host;
+          Settings.AddRecentHost(host);
           Settings.Save();
+          _host = host;
           Text = host.Server.ToUpper();
 
           buttonDatabases.Enabled = true;
@@ -668,7 +678,7 @@ namespace SQLIndexManager {
                                  .ThenBy(_ => _.ObjectName)
                                  .ThenBy(_ => _.IndexName)
                                  .ThenBy(_ => _.PartitionNumber)) {
-          sb.AppendLine($"RAISERROR(N'{i}', 0, 1) WITH NOWAIT{Environment.NewLine}{i.GetQuery()}{Environment.NewLine}GO{Environment.NewLine}");
+          sb.AppendLine($"RAISERROR(N'{i}', 0, 1) WITH NOWAIT{Environment.NewLine}{i.GetQuery(_host.ServerInfo)}{Environment.NewLine}GO{Environment.NewLine}");
         }
       }
 
@@ -713,7 +723,7 @@ namespace SQLIndexManager {
 
         i.Add(IndexOp.REORGANIZE);
 
-        if (Settings.ServerInfo.MajorVersion >= ServerVersion.Sql2016)
+        if (_host.ServerInfo.MajorVersion >= ServerVersion.Sql2016)
           i.Add(IndexOp.REORGANIZE_COMPRESS_ALL_ROW_GROUPS);
       }
       else {
@@ -731,7 +741,7 @@ namespace SQLIndexManager {
               : IndexOp.REBUILD_PAGE);
           }
 
-          if (!ix.IsPartitioned && ix.IndexType == IndexType.HEAP && Settings.ServerInfo.MajorVersion >= ServerVersion.Sql2016) {
+          if (!ix.IsPartitioned && ix.IndexType == IndexType.HEAP && _host.ServerInfo.MajorVersion >= ServerVersion.Sql2016) {
             i.Add(IndexOp.CREATE_COLUMNSTORE_INDEX);
           }
         }
@@ -760,7 +770,7 @@ namespace SQLIndexManager {
         }
       }
 
-      if (ix.IsTable && !ix.IsFKs && ((ix.IsPartitioned && Settings.ServerInfo.MajorVersion >= ServerVersion.Sql2016) || !ix.IsPartitioned)) {
+      if (ix.IsTable && !ix.IsFKs && ((ix.IsPartitioned && _host.ServerInfo.MajorVersion >= ServerVersion.Sql2016) || !ix.IsPartitioned)) {
         i.Add(IndexOp.TRUNCATE_TABLE);
       }
       
@@ -865,21 +875,21 @@ namespace SQLIndexManager {
           ci.Items.Add(new DXMenuItem(IndexOp.REBUILD.Description(), ChangeFixAction, Icons.IconIndexes));
           ci.Items.Add(new DXMenuItem(IndexOp.REORGANIZE.Description(), ChangeFixAction, Icons.IconIndexes));
 
-          if (Settings.ServerInfo.IsCompressionAvailable) {
+          if (_host.ServerInfo.IsCompressionAvailable) {
             ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_ROW.Description(), ChangeFixAction, Icons.IconIndexes) { BeginGroup = true });
             ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_PAGE.Description(), ChangeFixAction, Icons.IconIndexes));
             ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_NONE.Description(), ChangeFixAction, Icons.IconIndexes));
           }
 
-          if (Settings.ServerInfo.IsOnlineRebuildAvailable) {
+          if (_host.ServerInfo.IsOnlineRebuildAvailable) {
             ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_ONLINE.Description(), ChangeFixAction, Icons.IconIndexes));
           }
 
-          if (Settings.ServerInfo.IsColumnstoreAvailable) {
+          if (_host.ServerInfo.IsColumnstoreAvailable) {
             ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_COLUMNSTORE.Description(), ChangeFixAction, Icons.IconIndexes) { BeginGroup = true });
             ci.Items.Add(new DXMenuItem(IndexOp.REBUILD_COLUMNSTORE_ARCHIVE.Description(), ChangeFixAction, Icons.IconIndexes));
 
-            if (Settings.ServerInfo.MajorVersion >= ServerVersion.Sql2016) {
+            if (_host.ServerInfo.MajorVersion >= ServerVersion.Sql2016) {
               ci.Items.Add(new DXMenuItem(IndexOp.CREATE_COLUMNSTORE_INDEX.Description(), ChangeFixAction, Icons.IconReplace));
             }
           }
@@ -943,7 +953,7 @@ namespace SQLIndexManager {
       Index row = (Index)view.GetFocusedRow();
       if (row == null) return;
 
-      string query = $"USE {row.DatabaseName.ToQuota()}{Environment.NewLine}GO{Environment.NewLine}{row.GetQuery()}{Environment.NewLine}GO{Environment.NewLine}";
+      string query = $"USE {row.DatabaseName.ToQuota()}{Environment.NewLine}GO{Environment.NewLine}{row.GetQuery(_host.ServerInfo)}{Environment.NewLine}GO{Environment.NewLine}";
       Clipboard.SetText(query);
     }
 
@@ -1016,7 +1026,7 @@ namespace SQLIndexManager {
 
         if (info.InRowCell && info.RowHandle != -1 && info.Column != null && info.Column.FieldName == Resources.Progress) {
           Index index = (Index)view.GetRow(info.RowHandle);
-          e.Info = new ToolTipControlInfo($"{info.RowHandle} - {info.Column}", $"{index.GetQuery()}\n{index.Error}");
+          e.Info = new ToolTipControlInfo($"{info.RowHandle} - {info.Column}", $"{index.GetQuery(_host.ServerInfo)}\n{index.Error}");
         }
       }
     }
@@ -1055,14 +1065,16 @@ namespace SQLIndexManager {
     private void ButtonStopScanClick(object sender, ItemClickEventArgs e) {
       Output.Current.Add("Canceling...");
       _scanCts?.Cancel();
-      QueryEngine.KillActiveSessions();
+      if (_connections != null)
+        QueryEngine.KillActiveSessions(_host, _connections);
       buttonStopScan.Visibility = BarItemVisibility.Never;
     }
 
     private void ButtonStopFixClick(object sender, ItemClickEventArgs e) {
       Output.Current.Add("Canceling...");
       _fixCts?.Cancel();
-      QueryEngine.KillActiveSessions();
+      if (_connections != null)
+        QueryEngine.KillActiveSessions(_host, _connections);
 
       buttonStopFix.Visibility =
         buttonAutoScroll.Visibility = BarItemVisibility.Never;
