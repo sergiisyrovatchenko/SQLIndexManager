@@ -60,6 +60,8 @@ namespace SQLIndexManager {
       return dbs;
     }
 
+    private const int DatabaseSizeBatchSize = 24;
+
     public static List<Database> RefreshDatabaseSize(SqlConnection connection, List<Database> dbs) {
       Dictionary<int, Database> dbById = new Dictionary<int, Database>();
       foreach (Database db in dbs) {
@@ -67,7 +69,25 @@ namespace SQLIndexManager {
           dbById.Add(db.DatabaseId, db);
       }
 
-      using (SqlCommand cmd = CreateCommand(Query.DatabaseSizeList, connection))
+      if (dbById.Count <= DatabaseSizeBatchSize) {
+        using (SqlCommand cmd = CreateCommand(string.Format(Query.DatabaseSizeList, string.Empty), connection))
+          ReadDatabaseSize(cmd, dbById);
+
+        return dbs;
+      }
+
+      List<int> ids = dbById.Keys.ToList();
+      for (int i = 0; i < ids.Count; i += DatabaseSizeBatchSize) {
+        string filter = string.Format(Query.DatabaseSizeFilter, string.Join(", ", ids.Skip(i).Take(DatabaseSizeBatchSize)));
+
+        using (SqlCommand cmd = CreateCommand(string.Format(Query.DatabaseSizeList, filter), connection))
+          ReadDatabaseSize(cmd, dbById);
+      }
+
+      return dbs;
+    }
+
+    private static void ReadDatabaseSize(SqlCommand cmd, Dictionary<int, Database> dbById) {
       using (SqlDataReader r = cmd.ExecuteReader()) {
         int databaseId   = r.GetOrdinal(Resources.DatabaseId);
         int dataSize     = r.GetOrdinal(Resources.DataSize);
@@ -84,8 +104,6 @@ namespace SQLIndexManager {
           }
         }
       }
-
-      return dbs;
     }
 
     public static List<DiskInfo> GetDiskInfo(SqlConnection connection, ServerInfo serverInfo) {

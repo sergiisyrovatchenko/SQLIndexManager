@@ -635,7 +635,7 @@ SELECT DatabaseName = [name]
      , HasDBAccess  = ISNULL(HAS_DBACCESS([name]), 1)
 FROM sys.databases WITH(NOLOCK)
 WHERE [state] = 0
-    AND [user_access] = 0
+    AND [user_access] = 0{0}
 
 IF OBJECT_ID('tempdb.dbo.#DatabaseSize') IS NOT NULL
     DROP TABLE #DatabaseSize
@@ -675,6 +675,9 @@ EXEC sys.sp_executesql @SQL
 SELECT *
 FROM #DatabaseSize
 ";
+
+    public const string DatabaseSizeFilter = @"
+    AND [database_id] IN ({0})";
 
     public const string DatabaseList = @"
 SELECT DatabaseId    = [database_id]
