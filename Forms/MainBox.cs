@@ -953,8 +953,11 @@ namespace SQLIndexManager {
       Index row = (Index)view.GetFocusedRow();
       if (row == null) return;
 
-      string query = $"USE {row.DatabaseName.ToQuota()}{Environment.NewLine}GO{Environment.NewLine}{row.GetQuery(_host.ServerInfo)}{Environment.NewLine}GO{Environment.NewLine}";
-      Clipboard.SetText(query);
+      Clipboard.SetText(GetFixScript(row));
+    }
+
+    private string GetFixScript(Index index) {
+      return $"USE {index.DatabaseName.ToQuota()}{Environment.NewLine}GO{Environment.NewLine}{index.GetQuery(_host.ServerInfo)}{Environment.NewLine}GO{Environment.NewLine}";
     }
 
     private void CopyCellValue(object sender, EventArgs e) {
@@ -1023,12 +1026,39 @@ namespace SQLIndexManager {
     private void GetActiveObjectInfo(object sender, ToolTipControllerGetActiveObjectInfoEventArgs e) {
       if (e.Info == null || e.SelectedControl == grid) {
         GridHitInfo info = view.CalcHitInfo(e.ControlMousePosition);
+        if (!info.InRowCell || !view.IsDataRow(info.RowHandle) || info.Column == null || !(view.GetRow(info.RowHandle) is Index index))
+          return;
 
-        if (info.InRowCell && info.RowHandle != -1 && info.Column != null && info.Column.FieldName == Resources.Progress) {
-          Index index = (Index)view.GetRow(info.RowHandle);
-          e.Info = new ToolTipControlInfo($"{info.RowHandle} - {info.Column}", $"{index.GetQuery(_host.ServerInfo)}\n{index.Error}");
-        }
+        bool progress = info.Column.FieldName == Resources.Progress;
+        bool fix = info.Column.FieldName == Resources.FixType;
+        string markup;
+        if (progress)
+          markup = SqlHighlighter.ToMarkup(index.GetQuery(_host.ServerInfo), index.Error);
+        else if (fix)
+          markup = string.IsNullOrEmpty(index.GetQuery(_host.ServerInfo)) ? null : SqlHighlighter.ToMarkup(GetFixScript(index));
+        else
+          markup = SqlHighlighter.ToMarkup(GetCreateQueryWithDuplicates(index));
+        if (markup == null)
+          return;
+
+        SuperToolTip tip = new SuperToolTip { AllowHtmlText = DefaultBoolean.True, MaxWidth = Screen.FromControl(grid).WorkingArea.Width * 4 / 5 };
+        tip.Items.Add(markup);
+        e.Info = new ToolTipControlInfo(progress || fix ? $"{info.RowHandle} - {info.Column}" : $"{info.RowHandle}", markup) {
+          SuperTip = tip,
+          ToolTipType = ToolTipType.SuperTip,
+          ToolTipAnchor = DevExpress.Utils.ToolTipAnchor.Cursor
+        };
       }
+    }
+
+    private static string GetCreateQueryWithDuplicates(Index index) {
+      string sql = index.GetCreateQuery();
+      if (sql == null || index.Duplicates == null || index.Duplicates.Count == 0)
+        return sql;
+
+      string separator = Environment.NewLine + Environment.NewLine;
+      return sql + separator + "-- Possible duplicates" + Environment.NewLine
+                 + string.Join(separator, index.Duplicates.Select(_ => _.GetCreateQuery()));
     }
 
     #endregion

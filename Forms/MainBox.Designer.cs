@@ -1303,7 +1303,8 @@ namespace SQLIndexManager {
             this.view.RowCountChanged += new System.EventHandler(this.GridRowCountChanged);
             // 
             // gridToolTipController
-            // 
+            //
+            this.gridToolTipController.AutoPopDelay = 60000;
             this.gridToolTipController.ToolTipAnchor = DevExpress.Utils.ToolTipAnchor.Object;
             this.gridToolTipController.ToolTipLocation = DevExpress.Utils.ToolTipLocation.TopCenter;
             this.gridToolTipController.GetActiveObjectInfo += new DevExpress.Utils.ToolTipControllerGetActiveObjectInfoEventHandler(this.GetActiveObjectInfo);

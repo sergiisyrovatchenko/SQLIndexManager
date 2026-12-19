@@ -41,6 +41,7 @@ CREATE TABLE #Indexes (
     , IsPK             BIT NOT NULL
     , FillFactorValue  INT NOT NULL
     , IsFiltered       BIT NOT NULL
+    , FilterDefinition NVARCHAR(MAX) NULL
     , PRIMARY KEY (ObjectID, IndexID, PartitionNumber)
 )
 
@@ -60,6 +61,7 @@ SELECT p.ObjectID
      , IsPK             = i.[is_primary_key]
      , FillFactorValue  = i.[fill_factor]
      , IsFiltered       = i.[has_filter]
+     , FilterDefinition = i.[filter_definition]
 FROM (
     SELECT ObjectID         = p.[object_id]
          , IndexID          = p.[index_id]
@@ -156,20 +158,22 @@ IF OBJECT_ID('tempdb.dbo.#IndexColumns') IS NOT NULL
     DROP TABLE #IndexColumns
 
 CREATE TABLE #IndexColumns (
-      ObjectID   INT NOT NULL
-    , IndexID    INT NOT NULL
-    , OrderID    INT NOT NULL
-    , ColumnID   INT NOT NULL
-    , IsIncluded BIT NOT NULL
+      ObjectID     INT NOT NULL
+    , IndexID      INT NOT NULL
+    , OrderID      INT NOT NULL
+    , ColumnID     INT NOT NULL
+    , IsIncluded   BIT NOT NULL
+    , IsDescending BIT NOT NULL
     , PRIMARY KEY (ObjectID, IndexID, ColumnID)
 )
 
 INSERT INTO #IndexColumns
-SELECT ObjectID   = [object_id]
-     , IndexID    = [index_id]
-     , OrderID    = CASE WHEN [is_included_column] = 0 THEN [key_ordinal] ELSE [index_column_id] END
-     , ColumnID   = [column_id]
-     , IsIncluded = ISNULL([is_included_column], 0)
+SELECT ObjectID     = [object_id]
+     , IndexID      = [index_id]
+     , OrderID      = CASE WHEN [is_included_column] = 0 THEN [key_ordinal] ELSE [index_column_id] END
+     , ColumnID     = [column_id]
+     , IsIncluded   = ISNULL([is_included_column], 0)
+     , IsDescending = ISNULL([is_descending_key], 0)
 FROM sys.index_columns ic WITH(NOLOCK)
 WHERE EXISTS(
         SELECT *
@@ -216,7 +220,7 @@ INSERT INTO #AggColumns
 SELECT t.ObjectID
      , t.IndexID
      , IndexColumns = STUFF((
-            SELECT ', [' + c.ColumnName + ']'
+            SELECT ', [' + c.ColumnName + ']' + CASE WHEN i.IsDescending = 1 THEN ' DESC' ELSE '' END
             FROM #IndexColumns i
             JOIN #Columns c ON i.ObjectID = c.ObjectID AND i.ColumnID = c.ColumnID
             WHERE i.ObjectID = t.ObjectID
@@ -305,6 +309,7 @@ SELECT i.ObjectID
      , i.IsPK
      , i.FillFactorValue
      , i.IsFiltered
+     , i.FilterDefinition
      , a.IndexColumns
      , a.IncludedColumns
      , ss.IsNoRecompute

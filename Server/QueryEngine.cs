@@ -246,6 +246,7 @@ namespace SQLIndexManager {
             int oIsUnique         = r.GetOrdinal(Resources.IsUnique);
             int oIsPK             = r.GetOrdinal(Resources.IsPK);
             int oIsFiltered       = r.GetOrdinal(Resources.IsFiltered);
+            int oFilterDefinition = r.GetOrdinal(Resources.FilterDefinition);
             int oFillFactor       = r.GetOrdinal(Resources.FillFactor);
             int oIndexStats       = r.GetOrdinal(Resources.IndexStats);
             int oTotalUpdates     = r.GetOrdinal(Resources.TotalUpdates);
@@ -314,6 +315,7 @@ namespace SQLIndexManager {
                 IsUnique             = r.GetBoolean(oIsUnique),
                 IsPK                 = r.GetBoolean(oIsPK),
                 IsFiltered           = r.GetBoolean(oIsFiltered),
+                FilterDefinition     = r.GetNullableString(oFilterDefinition),
                 FillFactor           = r.GetInt32(oFillFactor),
                 IndexStats           = r.GetNullableDateTime(oIndexStats),
                 TotalUpdates         = r.GetNullableInt64(oTotalUpdates),
@@ -620,22 +622,31 @@ namespace SQLIndexManager {
       foreach (var item in data) {
         Dictionary<Index, string> sortedIncluded = item.Indexes.ToDictionary(_ => _, _ => _.IncludedColumns.Sort());
 
+        bool IsDuplicate(Index a, Index b) => a.IndexColumns == b.IndexColumns && sortedIncluded[a] == sortedIncluded[b];
+
+        bool IsOverlap(Index a, Index b) {
+          int len = Math.Min(a.IndexColumns.Length, b.IndexColumns.Length);
+          return string.CompareOrdinal(a.IndexColumns, 0, b.IndexColumns, 0, len) == 0;
+        }
+
         foreach (Index a in item.Indexes) {
           if (a.Warning != null) continue;
           foreach (Index b in item.Indexes) {
-            if (a != b && b.Warning == null && a.IndexColumns == b.IndexColumns && sortedIncluded[a] == sortedIncluded[b])
+            if (a != b && b.Warning == null && IsDuplicate(a, b))
               a.Warning = b.Warning = WarningType.DUPLICATE;
           }
         }
 
         foreach (Index a in item.Indexes) {
           foreach (Index b in item.Indexes) {
-            if (a != b && b.Warning == null) {
-              int len = Math.Min(a.IndexColumns.Length, b.IndexColumns.Length);
-              if (string.CompareOrdinal(a.IndexColumns, 0, b.IndexColumns, 0, len) == 0)
-                b.Warning = WarningType.OVERLAP;
-            }
+            if (a != b && b.Warning == null && IsOverlap(a, b))
+              b.Warning = WarningType.OVERLAP;
           }
+        }
+
+        foreach (Index a in item.Indexes.Where(_ => _.Warning == WarningType.DUPLICATE || _.Warning == WarningType.OVERLAP)) {
+          a.Duplicates = item.Indexes.Where(b => a != b && (a.Warning == WarningType.DUPLICATE ? IsDuplicate(a, b) : IsOverlap(a, b)))
+                                     .ToList();
         }
       }
     }

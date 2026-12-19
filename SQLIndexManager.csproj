@@ -100,6 +100,7 @@
     <Compile Include="Common\GridMethod.cs" />
     <Compile Include="Common\Icons.cs" />
     <Compile Include="Common\Output.cs" />
+    <Compile Include="Common\SqlHighlighter.cs" />
     <Compile Include="Common\UpdateCheck.cs" />
     <Compile Include="Console\CmdArgument.cs" />
     <Compile Include="Console\CmdParser.cs" />

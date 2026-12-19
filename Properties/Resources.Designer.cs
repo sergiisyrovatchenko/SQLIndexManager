@@ -169,6 +169,15 @@ namespace SQLIndexManager.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to FilterDefinition.
+        /// </summary>
+        internal static string FilterDefinition {
+            get {
+                return ResourceManager.GetString("FilterDefinition", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to FillFactorValue.
         /// </summary>
         internal static string FillFactor {

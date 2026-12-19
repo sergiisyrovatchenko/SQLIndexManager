@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Text;
 
 namespace SQLIndexManager {
 
@@ -41,6 +43,7 @@ namespace SQLIndexManager {
 
     public string IndexColumns { get; set; }
     public string IncludedColumns { get; set; }
+    public string FilterDefinition { get; set; }
 
     [Flags]
     private enum Flags : ushort {
@@ -84,6 +87,7 @@ namespace SQLIndexManager {
     public long? Duration { get; set; }
     public IndexOp FixType { get; set; }
     public WarningType? Warning { get; set; }
+    public List<Index> Duplicates;
     public bool IsSelected           { get => Get(Flags.IsSelected);           set => Set(Flags.IsSelected, value); }
 
     public string GetQuery(ServerInfo serverInfo) {
@@ -232,6 +236,48 @@ namespace SQLIndexManager {
       }
 
       return sql;
+    }
+
+    public string GetCreateQuery() {
+      if (IndexType == IndexType.HEAP)
+        return null;
+
+      string nl = $"{Environment.NewLine}    ";
+      string indexName = IndexName.ToQuota();
+      string objectName = $"{DatabaseName.ToQuota()}.{SchemaName.ToQuota()}.{ObjectName.ToQuota()}";
+      string kind = IndexType == IndexType.CLUSTERED || IndexType == IndexType.CLUSTERED_COLUMNSTORE ? "CLUSTERED" : "NONCLUSTERED";
+
+      StringBuilder sql = new StringBuilder();
+      if (IsPK) {
+        sql.Append($"ALTER TABLE {objectName}{nl}ADD CONSTRAINT {indexName} PRIMARY KEY {kind} ({IndexColumns})");
+      }
+      else if (IsColumnstore) {
+        sql.Append($"CREATE {kind} COLUMNSTORE INDEX {indexName}{nl}ON {objectName}");
+        if (IndexType == IndexType.NONCLUSTERED_COLUMNSTORE)
+          sql.Append($"{nl}-- columns are not read by the scan");
+      }
+      else {
+        sql.Append($"CREATE {(IsUnique ? "UNIQUE " : "")}{kind} INDEX {indexName}{nl}ON {objectName} ({IndexColumns})");
+        if (!string.IsNullOrEmpty(IncludedColumns))
+          sql.Append($"{nl}INCLUDE ({IncludedColumns})");
+        if (IsFiltered && !string.IsNullOrEmpty(FilterDefinition))
+          sql.Append($"{nl}WHERE {FilterDefinition}");
+      }
+
+      List<string> options = new List<string>();
+      if (FillFactor > 0 && FillFactor < 100)
+        options.Add($"FILLFACTOR = {FillFactor}");
+      if (IsNoRecompute == true)
+        options.Add("STATISTICS_NORECOMPUTE = ON");
+      if (DataCompression != (IsColumnstore ? DataCompression.COLUMNSTORE : DataCompression.NONE))
+        options.Add($"DATA_COMPRESSION = {DataCompression}{(IsPartitioned ? $" ON PARTITIONS ({PartitionNumber})" : "")}");
+      if (options.Count > 0)
+        sql.Append($"{nl}WITH ({string.Join(", ", options)})");
+
+      if (!IsPartitioned && !string.IsNullOrEmpty(FileGroupName))
+        sql.Append($"{nl}ON {FileGroupName.ToQuota()}");
+
+      return sql.Append(";").ToString();
     }
 
     public override string ToString() {
