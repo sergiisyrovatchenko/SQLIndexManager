@@ -30,7 +30,7 @@
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
-    <DebugType>pdbonly</DebugType>
+    <DebugType>none</DebugType>
     <Optimize>true</Optimize>
     <OutputPath>Bin\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
@@ -240,12 +240,12 @@
     <None Include="Images\icon_hide.png" />
     <Content Include="Images\icon_include.png" />
     <None Include="Images\icon.png" />
-    <None Include="Libs\NGen.cmd">
-      <Link>NGen.cmd</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!-- Debug and Release share Bin: remove the .pdb left by a Debug build -->
+  <Target Name="DeleteStalePdb" AfterTargets="Build" Condition=" '$(Configuration)' == 'Release' ">
+    <Delete Files="$(OutDir)$(AssemblyName).pdb" />
+  </Target>
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it.
        Other similar extension points exist, see Microsoft.Common.targets.
   <Target Name="BeforeBuild">
