@@ -1,0 +1,215 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="12.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">x86</Platform>
+    <ProductVersion>8.0.30703</ProductVersion>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{FFD422BC-70A3-405B-AC84-E875C09A1C37}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>SQLIndexManager</RootNamespace>
+    <AssemblyName>SQLIndexManager</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <TargetFrameworkProfile />
+    <AssemblySearchPaths>{CandidateAssemblyFiles};{HintPathFromItem};{TargetFrameworkDirectory};{RawFileName}</AssemblySearchPaths>
+    <AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>Bin\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>Bin\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup>
+    <SignAssembly>false</SignAssembly>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>Images\icon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Common\AES.cs" />
+    <Compile Include="Common\AppInfo.cs" />
+    <Compile Include="Common\GridMethod.cs" />
+    <Compile Include="Common\Icons.cs" />
+    <Compile Include="Common\Output.cs" />
+    <Compile Include="Common\SqlHighlighter.cs" />
+    <Compile Include="Common\UpdateCheck.cs" />
+    <Compile Include="Console\CmdArgument.cs" />
+    <Compile Include="Console\CmdParser.cs" />
+    <Compile Include="Console\CmdWorker.cs" />
+    <Compile Include="Console\NativeMethods.cs" />
+    <Compile Include="Forms\ErrorBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ErrorBox.Designer.cs">
+      <DependentUpon>ErrorBox.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\DatabaseBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\DatabaseBox.Designer.cs">
+      <DependentUpon>DatabaseBox.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\AboutBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\AboutBox.Designer.cs">
+      <DependentUpon>AboutBox.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\SplashScreenBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\SplashScreenBox.Designer.cs">
+      <DependentUpon>SplashScreenBox.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Properties\Resources.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+    <Compile Include="Server\ConnectionList.cs" />
+    <Compile Include="Server\Connection.cs" />
+    <Compile Include="Server\Database.cs" />
+    <Compile Include="Server\DiskInfo.cs" />
+    <Compile Include="Server\Index.cs" />
+    <Compile Include="Server\ProgressStatus.cs" />
+    <Compile Include="Server\Query.cs" />
+    <Compile Include="Types\ServerVersion.cs" />
+    <Compile Include="Settings\GlobalSettings.cs" />
+    <Compile Include="Server\Host.cs" />
+    <Compile Include="Settings\Options.cs" />
+    <Compile Include="Server\QueryEngine.cs" />
+    <Compile Include="Server\ServerInfo.cs" />
+    <Compile Include="Settings\Settings.cs" />
+    <Compile Include="Common\Utils.cs" />
+    <Compile Include="Program.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Forms\MainBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\MainBox.Designer.cs">
+      <DependentUpon>MainBox.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\SettingsBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\SettingsBox.Designer.cs">
+      <DependentUpon>SettingsBox.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\ConnectionBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ConnectionBox.Designer.cs">
+      <DependentUpon>ConnectionBox.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Types\AuthTypes.cs" />
+    <Compile Include="Types\DataCompression.cs" />
+    <Compile Include="Types\IndexOp.cs" />
+    <Compile Include="Types\IndexType.cs" />
+    <Compile Include="Types\AbortAfterWait.cs" />
+    <Compile Include="Types\NoRecompute.cs" />
+    <Compile Include="Types\ScanMode.cs" />
+    <Compile Include="Types\WarningType.cs" />
+    <EmbeddedResource Include="Forms\ErrorBox.resx">
+      <DependentUpon>ErrorBox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\DatabaseBox.resx">
+      <DependentUpon>DatabaseBox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\MainBox.resx">
+      <DependentUpon>MainBox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\ConnectionBox.resx">
+      <DependentUpon>ConnectionBox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\SplashScreenBox.resx">
+      <DependentUpon>SplashScreenBox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Properties\Resources.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\AboutBox.resx">
+      <DependentUpon>AboutBox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\SettingsBox.resx">
+      <DependentUpon>SettingsBox.cs</DependentUpon>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Images\icon_skip.png" />
+    <None Include="Images\icon_update_stats.png" />
+    <None Include="Images\icon_left_col.png" />
+    <None Include="Images\icon_replace.png" />
+    <None Include="Images\icon_ok.png" />
+    <None Include="Images\icon_run.png" />
+    <None Include="Images\icon_restore_layout.png" />
+    <None Include="Images\icon_save_fix.png" />
+    <None Include="Images\icon_refresh.png" />
+    <None Include="Images\icon_scan.png" />
+    <None Include="Images\icon_new_connection.png" />
+    <None Include="Images\icon_options.png" />
+    <None Include="Images\icon_stop.png" />
+    <None Include="Images\icon_log.png" />
+    <None Include="Images\icon_server_info.png" />
+    <None Include="Images\icon_saved_space.png" />
+    <None Include="Images\icon_indexes_size.png" />
+    <None Include="Images\icon_indexes.png" />
+    <None Include="Images\icon_databases.png" />
+    <None Include="Images\icon_errors.png" />
+    <None Include="Images\icon_elapsed_time.png" />
+    <None Include="Images\icon_about.png" />
+    <None Include="Images\icon_copy_fix.png" />
+    <None Include="Images\icon_copy.png" />
+    <None Include="Images\icon_error.png" />
+    <None Include="Images\icon_delay.png" />
+    <None Include="Images\icon_delete.png" />
+    <None Include="Images\icon_clear.png" />
+    <Content Include="Images\icon_exclude.png" />
+    <Content Include="Images\icon.ico" />
+    <None Include="Images\icon_fix.png" />
+    <None Include="Images\icon_filter.png" />
+    <None Include="Images\icon_hide.png" />
+    <Content Include="Images\icon_include.png" />
+    <None Include="Images\icon.png" />
+  </ItemGroup>
+  <Import Project="DevExpress.props" />
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Target Name="DeleteStalePdb" AfterTargets="Build" Condition=" '$(Configuration)' == 'Release' ">
+    <Delete Files="$(OutDir)$(AssemblyName).pdb" />
+  </Target>
+  <!-- To modify your build process, add your task inside one of the targets below and uncomment it.
+       Other similar extension points exist, see Microsoft.Common.targets.
+  <Target Name="BeforeBuild">
+  </Target>
+  <Target Name="AfterBuild">
+  </Target>
+  -->
+</Project>
