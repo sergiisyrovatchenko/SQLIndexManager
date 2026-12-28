@@ -1,0 +1,45 @@
+{
+  "Options": {
+    "StatsIgnoreHoursEnabled": false,
+    "StatsIgnoreSampledPercentEnabled": false,
+    "Online": false,
+    "PadIndex": false,
+    "SortInTempDb": true,
+    "LobCompaction": true,
+    "WaitAtLowPriority": false,
+    "ScanHeap": true,
+    "ScanClusteredIndex": true,
+    "ScanNonClusteredIndex": true,
+    "ScanClusteredColumnstore": true,
+    "ScanNonClusteredColumnstore": true,
+    "ScanMissingIndex": false,
+    "IgnorePermissions": true,
+    "IgnoreReadOnlyFL": true,
+    "IgnoreHeapWithCompression": false,
+    "ShowOnlyMore1000Rows": false,
+    "NoRecompute": "DEFAULT",               // DEFAULT, ON, OFF; DEFAULT: as the index has it
+    "AbortAfterWait": "NONE",               // NONE, SELF, BLOCKERS; with WaitAtLowPriority
+    "ScanMode": "LIMITED",                  // LIMITED, SAMPLED, DETAILED
+    "ConnectionTimeout": 15,                // 0..600 seconds; 0: no limit
+    "CommandTimeout": 120,                  // 0..86400 seconds; 0: no limit
+    "SkipOperation": "IGNORE",              // IGNORE, NO_ACTION, REORGANIZE, REBUILD, UPDATE_STATISTICS_FULL, UPDATE_STATISTICS_SAMPLE, UPDATE_STATISTICS_RESAMPLE; under FirstThreshold
+    "FirstOperation": "REORGANIZE",         // REORGANIZE, REBUILD, UPDATE_STATISTICS_FULL, UPDATE_STATISTICS_SAMPLE, UPDATE_STATISTICS_RESAMPLE; from FirstThreshold on
+    "SecondOperation": "REBUILD",           // REORGANIZE, REBUILD, UPDATE_STATISTICS_FULL, UPDATE_STATISTICS_SAMPLE, UPDATE_STATISTICS_RESAMPLE; from SecondThreshold on
+    "FirstThreshold": 15,                   // 1..99 percent of fragmentation
+    "SecondThreshold": 30,                  // 2..100 percent, more than FirstThreshold
+    "MinIndexSize": 6,                      // 0..255 MB
+    "PreDescribeSize": 128,                 // 0..256 MB, not less than MinIndexSize; the fragmentation of bigger indexes is read one by one
+    "MaxIndexSize": 8192,                   // 512..524288 MB
+    "MaxDop": 0,                            // 0..64 processors; 0: all of them
+    "FillFactor": 0,                        // 0..100 percent; 0: as the index has it
+    "SampleStatsPercent": 100,              // 1..100 percent of the rows, for UPDATE_STATISTICS_SAMPLE
+    "StatsIgnoreHours": 24,                 // 1..100 hours, with StatsIgnoreHoursEnabled
+    "StatsIgnoreSampledPercent": 95,        // 1..99 percent, with StatsIgnoreSampledPercentEnabled
+    "MaxDuration": 1,                       // 1..10 minutes, with WaitAtLowPriority
+    "IncludeSchemas": [ ],                  // [ "dbo", "hr" ]: only these, by their exact names
+    "ExcludeSchemas": [ ],                  // [ "dbo", "hr" ]: all but these
+    "ExcludeObject": [ ],                   // [ "dbo.Log", "%Archive%" ]: all but these; a name with its schema, a mask without it
+    "IncludeObject": [ ],                   // [ "dbo.Orders", "Order%" ]: only these; a name with its schema, a mask without it
+    "DataCompression": "DEFAULT"            // DEFAULT, NONE, ROW, PAGE; DEFAULT: as the index has it
+  }
+}

@@ -1,0 +1,95 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Scans and fixes indexes, for the application and for PowerShell. The settings come as JSON: where they, the password and
+       the log are kept is not known here. DevExpress and Windows Forms must not be referenced -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>..\obj\Core\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{2D1F7A34-9C5B-4E60-8B1D-7A3E52C90F18}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>SQLIndexManager</RootNamespace>
+    <AssemblyName>SQLIndexManager.Core</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <LangVersion>7.3</LangVersion>
+    <WarningLevel>4</WarningLevel>
+    <OutputPath>..\Bin\</OutputPath>
+  </PropertyGroup>
+  <!-- Named in full: Visual Studio reads the configurations of the project from these conditions, and leaves out one it does
+       not find -->
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugType>full</DebugType>
+    <DebugSymbols>true</DebugSymbols>
+    <Optimize>false</Optimize>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <DefineConstants>TRACE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Common\Json.cs" />
+    <Compile Include="Common\Member.cs" />
+    <Compile Include="Common\Output.cs" />
+    <Compile Include="Common\Utils.cs" />
+    <Compile Include="Server\BusyTables.cs" />
+    <Compile Include="Server\Connection.cs" />
+    <Compile Include="Server\ConnectionList.cs" />
+    <Compile Include="Server\Database.cs" />
+    <Compile Include="Server\DiskInfo.cs" />
+    <Compile Include="Server\FixScript.cs" />
+    <Compile Include="Server\Host.cs" />
+    <Compile Include="Server\Index.cs" />
+    <Compile Include="Server\IndexFixer.cs" />
+    <Compile Include="Server\IndexRules.cs" />
+    <Compile Include="Server\IndexScanner.cs" />
+    <Compile Include="Server\Job.cs" />
+    <Compile Include="Server\Options.cs" />
+    <Compile Include="Server\ProgressStatus.cs" />
+    <Compile Include="Server\Query.cs" />
+    <Compile Include="Server\QueryEngine.cs" />
+    <Compile Include="Server\ServerInfo.cs" />
+    <Compile Include="Server\SessionMonitor.cs" />
+    <Compile Include="Server\SessionState.cs" />
+    <Compile Include="Types\AbortAfterWait.cs" />
+    <Compile Include="Types\AuthTypes.cs" />
+    <Compile Include="Types\DataCompression.cs" />
+    <Compile Include="Types\FixStatus.cs" />
+    <Compile Include="Types\IndexOp.cs" />
+    <Compile Include="Types\IndexType.cs" />
+    <Compile Include="Types\NoRecompute.cs" />
+    <Compile Include="Types\ScanMode.cs" />
+    <Compile Include="Types\ServerVersion.cs" />
+    <Compile Include="Types\WarningType.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="..\Version.cs">
+      <Link>Properties\Version.cs</Link>
+    </Compile>
+  </ItemGroup>
+  <!-- Beside the library: the script that uses it and its settings, the defaults of Options (a test compares them) -->
+  <ItemGroup>
+    <None Include="SQLIndexManager.Maintenance.ps1">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="SQLIndexManager.Core.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!-- Debug and Release share Bin: remove the .pdb left by a Debug build -->
+  <Target Name="DeleteStalePdb" AfterTargets="Build" Condition=" '$(Configuration)' == 'Release' ">
+    <Delete Files="$(OutDir)$(AssemblyName).pdb" />
+  </Target>
+</Project>

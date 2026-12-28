@@ -1,0 +1,109 @@
+name: Build and sign SQL Index Manager
+
+on:
+  workflow_dispatch:
+    inputs:
+      signing-policy:
+        description: SignPath signing policy
+        type: choice
+        options:
+          - test-signing
+          - release-signing
+        default: test-signing
+  push:
+    tags:
+      - '[0-9]*'
+
+permissions:
+  contents: write
+  actions: write # Read for SignPath, write to delete the unsigned artifact
+
+env:
+  SIGNPATH_ORGANIZATION_ID: eb276001-dc99-4e6b-8a2f-d5cd2489c5f6
+  SIGNPATH_PROJECT_SLUG: SQLIndexManager
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: microsoft/setup-msbuild@v3
+
+      - name: Build
+        env:
+          DevExpress_License: ${{ secrets.DEVEXPRESS_LICENSE }}
+        # DX1000/DX1001: no valid DevExpress license, the build fails instead of shipping a trial
+        run: msbuild SQLIndexManager.sln -restore -p:Configuration=Release "-p:Platform=Any CPU" -m -nologo "-warnAsError:DX1000;DX1001"
+
+      # The license generator embeds TRIAL without a key and nothing at all when it is not connected
+      - name: Check DevExpress license
+        shell: powershell
+        run: |
+          $asm = [Reflection.Assembly]::LoadFrom((Resolve-Path 'Bin\SQLIndexManager.UI.exe'))
+          $attr = [Reflection.CustomAttributeData]::GetCustomAttributes($asm) | Where-Object { $_.AttributeType.FullName -eq 'DevExpress.Licensing.DXLicenseInformationAttribute' }
+          if (-not $attr -or $attr.ConstructorArguments[0].Value -eq 'TRIAL') { throw 'DevExpress license is not embedded' }
+          'DevExpress license is embedded'
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = ([version](Get-Item Bin/SQLIndexManager.UI.exe).VersionInfo.FileVersion).ToString(3)
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Upload unsigned build
+        id: upload-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: SQLIndexManager-unsigned
+          path: |
+            Bin/*
+            !Bin/*.pdb
+          if-no-files-found: error
+
+      - name: Sign with SignPath
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
+          # Tag builds go to the policy chosen below; manual runs use the selected one
+          signing-policy-slug: ${{ github.event_name == 'workflow_dispatch' && inputs.signing-policy || 'test-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Verify signature
+        shell: pwsh
+        run: |
+          foreach ($file in 'SQLIndexManager.UI.exe', 'SQLIndexManager.Core.dll') {
+            $sig = Get-AuthenticodeSignature "signed/$file"
+            "${file}: $($sig.Status); Signer: $($sig.SignerCertificate.Subject)"
+            if (-not $sig.SignerCertificate) { throw "$file is not signed" }
+          }
+
+      # SignPath has already taken it; only the signed build is kept
+      - name: Delete unsigned build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/${{ steps.upload-unsigned.outputs.artifact-id }}"
+
+      # The files themselves: GitHub zips the artifact once on download
+      - name: Upload signed build
+        uses: actions/upload-artifact@v7
+        with:
+          name: SQL Index Manager v${{ steps.version.outputs.value }}
+          path: signed/
+          if-no-files-found: error
+
+      - name: Pack signed build for release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: Compress-Archive -Path signed/* -DestinationPath SQLIndexManager.zip
+
+      - name: Create draft release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" SQLIndexManager.zip --draft --title "SQL Index Manager v${{ github.ref_name }}"

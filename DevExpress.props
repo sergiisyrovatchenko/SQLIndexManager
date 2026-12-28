@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DevExpress from nuget.org, imported by the projects of UI and of the tests. The package brings more than is loaded: only the
+     assemblies listed here are copied next to the exe, one needed later is added to the list -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <DevExpressVersion>25.2.8</DevExpressVersion>
+    <DevExpressRuntime>
+      DevExpress.Data.v25.2;
+      DevExpress.Data.Desktop.v25.2;
+      DevExpress.Drawing.v25.2;
+      DevExpress.Printing.v25.2.Core;
+      DevExpress.Utils.v25.2;
+      DevExpress.XtraBars.v25.2;
+      DevExpress.XtraEditors.v25.2;
+      DevExpress.XtraGrid.v25.2;
+      DevExpress.XtraLayout.v25.2;
+    </DevExpressRuntime>
+  </PropertyGroup>
+  <!-- The license generator comes with it too: it embeds the key (DevExpress_License or %AppData%\DevExpress) into the exe -->
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win.Grid" Version="$(DevExpressVersion)" />
+  </ItemGroup>
+
+  <Target Name="TrimDevExpressRuntime" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <_DevExpressFile Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('DevExpress.'))" />
+      <ReferenceCopyLocalPaths Remove="@(_DevExpressFile)" />
+      <ReferenceCopyLocalPaths Include="@(_DevExpressFile)" Condition="'%(Extension)' == '.dll' And $(DevExpressRuntime.Contains('%(Filename);'))" />
+    </ItemGroup>
+  </Target>
+</Project>

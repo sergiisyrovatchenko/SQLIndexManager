@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- The tests of Core and UI (MSTest), without a SQL Server; the window is shown for a moment. In Bin\Tests\, not in Release.
+       Run with Tools\RunCoreTests.cmd, Tools\RunUITests.cmd, Tools\TestReport.ps1 (all) or Test Explorer in Visual Studio -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>..\obj\AutoTests\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{6B0D3C52-1E7F-4A8B-9D24-5C3E8F7A6B10}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>SQLIndexManager.AutoTests</RootNamespace>
+    <AssemblyName>SQLIndexManager.AutoTests</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <LangVersion>7.3</LangVersion>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <WarningLevel>4</WarningLevel>
+    <DebugType>full</DebugType>
+    <DebugSymbols>true</DebugSymbols>
+    <Optimize>false</Optimize>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <OutputPath>..\Bin\Tests\</OutputPath>
+    <!-- As in SQLIndexManager.UI.csproj: DevExpress only from NuGet -->
+    <AssemblySearchPaths>{CandidateAssemblyFiles};{HintPathFromItem};{TargetFrameworkDirectory};{RawFileName}</AssemblySearchPaths>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SQLIndexManager.Core\SQLIndexManager.Core.csproj">
+      <Project>{2D1F7A34-9C5B-4E60-8B1D-7A3E52C90F18}</Project>
+      <Name>SQLIndexManager.Core</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\SQLIndexManager.UI\SQLIndexManager.UI.csproj">
+      <Project>{FFD422BC-70A3-405B-AC84-E875C09A1C37}</Project>
+      <Name>SQLIndexManager.UI</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="Core\*.cs" />
+    <Compile Include="UI\*.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="..\Version.cs">
+      <Link>Properties\Version.cs</Link>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest.TestFramework" Version="3.6.3" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.6.3" />
+  </ItemGroup>
+  <Import Project="..\DevExpress.props" />
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

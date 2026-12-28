@@ -1,0 +1,6 @@
+Bin/
+obj/
+.vs/
+*.user
+*.suo
+TestResults/

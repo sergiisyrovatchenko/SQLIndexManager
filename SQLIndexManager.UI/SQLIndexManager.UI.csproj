@@ -1,0 +1,285 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="12.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Bin and obj are at the root of the repository, this folder holds sources only -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>..\obj\UI\</BaseIntermediateOutputPath>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">x86</Platform>
+    <ProductVersion>8.0.30703</ProductVersion>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{FFD422BC-70A3-405B-AC84-E875C09A1C37}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>SQLIndexManager</RootNamespace>
+    <AssemblyName>SQLIndexManager.UI</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <TargetFrameworkProfile />
+    <!-- Resolve DevExpress only from NuGet: do not pull extra assemblies from the installed DevExpress (AssemblyFoldersEx/GAC) -->
+    <AssemblySearchPaths>{CandidateAssemblyFiles};{HintPathFromItem};{TargetFrameworkDirectory};{RawFileName}</AssemblySearchPaths>
+    <AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>..\Bin\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>..\Bin\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup>
+    <SignAssembly>false</SignAssembly>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>Images\icon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Common\AppInfo.cs" />
+    <Compile Include="Common\BarColors.cs" />
+    <Compile Include="Common\Dialogs.cs" />
+    <Compile Include="Common\Format.cs" />
+    <Compile Include="Common\GridMethod.cs" />
+    <Compile Include="Common\IconEdits.cs" />
+    <Compile Include="Common\RowChecks.cs" />
+    <Compile Include="Common\Icons.cs" />
+    <Compile Include="Common\LogFile.cs" />
+    <Compile Include="Common\MenuItems.cs" />
+    <Compile Include="Common\SqlHighlighter.cs" />
+    <Compile Include="Common\UpdateCheck.cs" />
+    <Compile Include="Forms\ErrorBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ErrorBox.Designer.cs">
+      <DependentUpon>ErrorBox.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\DatabaseBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\DatabaseBox.Designer.cs">
+      <DependentUpon>DatabaseBox.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\SplashScreenBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\SplashScreenBox.Designer.cs">
+      <DependentUpon>SplashScreenBox.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Properties\Resources.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+    <Compile Include="Settings\GridLayout.cs" />
+    <Compile Include="Settings\HostStore.cs" />
+    <Compile Include="Settings\OptionsStore.cs" />
+    <Compile Include="Settings\RecentHost.cs" />
+    <Compile Include="Settings\Settings.cs" />
+    <Compile Include="Settings\UserSettings.cs" />
+    <Compile Include="Settings\WindowPlace.cs" />
+    <Compile Include="Program.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="..\Version.cs">
+      <Link>Properties\Version.cs</Link>
+    </Compile>
+    <Compile Include="Controls\OverviewPage.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\OverviewPage.Designer.cs">
+      <DependentUpon>OverviewPage.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\ServerView.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\ServerView.Designer.cs">
+      <DependentUpon>ServerView.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\MainBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\MainBox.Designer.cs">
+      <DependentUpon>MainBox.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\SettingsBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\SettingsBox.Designer.cs">
+      <DependentUpon>SettingsBox.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\ConnectionBox.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ConnectionBox.Designer.cs">
+      <DependentUpon>ConnectionBox.cs</DependentUpon>
+    </Compile>
+    <EmbeddedResource Include="Forms\ErrorBox.resx">
+      <DependentUpon>ErrorBox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\DatabaseBox.resx">
+      <DependentUpon>DatabaseBox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Controls\ServerView.resx">
+      <DependentUpon>ServerView.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\MainBox.resx">
+      <DependentUpon>MainBox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\ConnectionBox.resx">
+      <DependentUpon>ConnectionBox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\SplashScreenBox.resx">
+      <DependentUpon>SplashScreenBox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Properties\Resources.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\SettingsBox.resx">
+      <DependentUpon>SettingsBox.cs</DependentUpon>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Images\Cancel.svg" />
+    <EmbeddedResource Include="Images\Connect.svg" />
+    <EmbeddedResource Include="Images\Close.svg" />
+    <EmbeddedResource Include="Images\CloseAll.svg" />
+    <EmbeddedResource Include="Images\GitHub.svg" />
+    <EmbeddedResource Include="Images\LinkedIn.svg" />
+    <EmbeddedResource Include="Images\Overview.svg" />
+    <EmbeddedResource Include="Images\Eraser.svg" />
+    <EmbeddedResource Include="Images\Copy.svg" />
+    <EmbeddedResource Include="Images\RunOutline.svg" />
+    <EmbeddedResource Include="Images\StatusInvalidOutline.svg" />
+    <EmbeddedResource Include="Images\StopOutline.svg" />
+    <EmbeddedResource Include="Images\ClearSort.svg" />
+    <EmbeddedResource Include="Images\ColumnChooser.svg" />
+    <EmbeddedResource Include="Images\HideColumn.svg" />
+    <EmbeddedResource Include="Images\SortAscending.svg" />
+    <EmbeddedResource Include="Images\SortDescending.svg" />
+    <EmbeddedResource Include="Images\AutoHide.svg" />
+    <EmbeddedResource Include="Images\Checkmark.svg" />
+    <EmbeddedResource Include="Images\CheckmarkGreen.svg" />
+    <EmbeddedResource Include="Images\PauseOutline.svg" />
+    <EmbeddedResource Include="Images\Event.svg" />
+    <EmbeddedResource Include="Images\Key.svg" />
+    <EmbeddedResource Include="Images\Lock.svg" />
+    <EmbeddedResource Include="Images\Version.svg" />
+    <EmbeddedResource Include="Images\ClearFilter.svg" />
+    <EmbeddedResource Include="Images\CompactPlan.svg" />
+    <EmbeddedResource Include="Images\Duration.svg" />
+    <EmbeddedResource Include="Images\Filter.svg" />
+    <EmbeddedResource Include="Images\FlagGreen.svg" />
+    <EmbeddedResource Include="Images\FlagRed.svg" />
+    <EmbeddedResource Include="Images\FlagYellow.svg" />
+    <EmbeddedResource Include="Images\GoToBottom.svg" />
+    <EmbeddedResource Include="Images\Indexes.svg" />
+    <EmbeddedResource Include="Images\Reads.svg" />
+    <EmbeddedResource Include="Images\ResetLayout.svg" />
+    <EmbeddedResource Include="Images\Server.svg" />
+    <EmbeddedResource Include="Images\StatementText.svg" />
+    <EmbeddedResource Include="Images\Stats.svg" />
+    <EmbeddedResource Include="Images\StepForward.svg" />
+    <EmbeddedResource Include="Images\Swap.svg" />
+    <EmbeddedResource Include="Images\UpdateAvailable.svg" />
+    <EmbeddedResource Include="Images\Script.svg" />
+    <EmbeddedResource Include="Images\DatabaseGroup.svg" />
+    <EmbeddedResource Include="Images\Refresh.svg" />
+    <EmbeddedResource Include="Images\Save.svg" />
+    <EmbeddedResource Include="Images\Settings.svg" />
+    <EmbeddedResource Include="Images\TextBlock.svg" />
+    <Content Include="Images\icon.ico" />
+    <None Include="Images\icon.png" />
+    <!-- PNG twins of the SVGs, files of the project alone: nothing of them goes into the exe -->
+    <None Include="Images\AutoHide.png" />
+    <None Include="Images\Cancel.png" />
+    <None Include="Images\Checkmark.png" />
+    <None Include="Images\CheckmarkGreen.png" />
+    <None Include="Images\PauseOutline.png" />
+    <None Include="Images\Event.png" />
+    <None Include="Images\Key.png" />
+    <None Include="Images\Lock.png" />
+    <None Include="Images\Version.png" />
+    <None Include="Images\ClearFilter.png" />
+    <None Include="Images\ClearSort.png" />
+    <None Include="Images\Close.png" />
+    <None Include="Images\CloseAll.png" />
+    <None Include="Images\ColumnChooser.png" />
+    <None Include="Images\CompactPlan.png" />
+    <None Include="Images\Connect.png" />
+    <None Include="Images\RunOutline.png" />
+    <None Include="Images\StatusInvalidOutline.png" />
+    <None Include="Images\StopOutline.png" />
+    <None Include="Images\Copy.png" />
+    <None Include="Images\DatabaseGroup.png" />
+    <None Include="Images\Duration.png" />
+    <None Include="Images\Eraser.png" />
+    <None Include="Images\Filter.png" />
+    <None Include="Images\FlagGreen.png" />
+    <None Include="Images\FlagRed.png" />
+    <None Include="Images\FlagYellow.png" />
+    <None Include="Images\GitHub.png" />
+    <None Include="Images\GoToBottom.png" />
+    <None Include="Images\HideColumn.png" />
+    <None Include="Images\Indexes.png" />
+    <None Include="Images\LinkedIn.png" />
+    <None Include="Images\Overview.png" />
+    <None Include="Images\Reads.png" />
+    <None Include="Images\Refresh.png" />
+    <None Include="Images\ResetLayout.png" />
+    <None Include="Images\Save.png" />
+    <None Include="Images\Script.png" />
+    <None Include="Images\Server.png" />
+    <None Include="Images\Settings.png" />
+    <None Include="Images\SortAscending.png" />
+    <None Include="Images\SortDescending.png" />
+    <None Include="Images\StatementText.png" />
+    <None Include="Images\Stats.png" />
+    <None Include="Images\StepForward.png" />
+    <None Include="Images\Swap.png" />
+    <None Include="Images\TextBlock.png" />
+    <None Include="Images\UpdateAvailable.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SQLIndexManager.Core\SQLIndexManager.Core.csproj">
+      <Project>{2D1F7A34-9C5B-4E60-8B1D-7A3E52C90F18}</Project>
+      <Name>SQLIndexManager.Core</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="..\DevExpress.props" />
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!-- Debug and Release share Bin: remove the .pdb left by a Debug build -->
+  <Target Name="DeleteStalePdb" AfterTargets="Build" Condition=" '$(Configuration)' == 'Release' ">
+    <Delete Files="$(OutDir)$(AssemblyName).pdb" />
+  </Target>
+  <!-- To modify your build process, add your task inside one of the targets below and uncomment it.
+       Other similar extension points exist, see Microsoft.Common.targets.
+  <Target Name="BeforeBuild">
+  </Target>
+  <Target Name="AfterBuild">
+  </Target>
+  -->
+</Project>
