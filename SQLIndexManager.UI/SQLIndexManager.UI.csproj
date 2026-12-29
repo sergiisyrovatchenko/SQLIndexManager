@@ -269,6 +269,13 @@
       <Name>SQLIndexManager.Core</Name>
     </ProjectReference>
   </ItemGroup>
+  <!-- Beside the exe, not in Tools: the script takes the DevExpress assemblies from its own folder -->
+  <ItemGroup>
+    <None Include="..\Tools\DevExpress.NGen.cmd">
+      <Link>DevExpress.NGen.cmd</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
   <Import Project="..\DevExpress.props" />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- Debug and Release share Bin: remove the .pdb left by a Debug build -->

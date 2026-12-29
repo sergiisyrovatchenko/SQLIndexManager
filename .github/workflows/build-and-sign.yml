@@ -4,23 +4,26 @@ on:
   workflow_dispatch:
     inputs:
       signing-policy:
-        description: SignPath signing policy
+        description: SignPath signing policy, or no signing
         type: choice
         options:
+          - no-signing
           - test-signing
           - release-signing
-        default: test-signing
+        default: no-signing
   push:
     tags:
       - '[0-9]*'
 
 permissions:
   contents: write
-  actions: write # Read for SignPath, write to delete the unsigned artifact
+  actions: write # Read for SignPath, write to delete the artifact taken for signing
 
 env:
   SIGNPATH_ORGANIZATION_ID: eb276001-dc99-4e6b-8a2f-d5cd2489c5f6
   SIGNPATH_PROJECT_SLUG: SQLIndexManager
+  # Manual runs use the selected policy; a tag has nothing to select and is built without signing
+  SIGNING_POLICY: ${{ inputs.signing-policy || 'no-signing' }}
 
 jobs:
   build:
@@ -52,29 +55,31 @@ jobs:
           $version = ([version](Get-Item Bin/SQLIndexManager.UI.exe).VersionInfo.FileVersion).ToString(3)
           "value=$version" >> $env:GITHUB_OUTPUT
 
-      - name: Upload unsigned build
-        id: upload-unsigned
+      # Without signing this is the result, otherwise only what SignPath takes
+      - name: Upload build
+        id: upload-build
         uses: actions/upload-artifact@v7
         with:
-          name: SQLIndexManager-unsigned
+          name: ${{ env.SIGNING_POLICY == 'no-signing' && format('SQL Index Manager v{0}', steps.version.outputs.value) || 'SQLIndexManager-for-signing' }}
           path: |
             Bin/*
             !Bin/*.pdb
           if-no-files-found: error
 
       - name: Sign with SignPath
+        if: env.SIGNING_POLICY != 'no-signing'
         uses: signpath/github-action-submit-signing-request@v2
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
           project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
-          # Tag builds go to the policy chosen below; manual runs use the selected one
-          signing-policy-slug: ${{ github.event_name == 'workflow_dispatch' && inputs.signing-policy || 'test-signing' }}
-          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          signing-policy-slug: ${{ env.SIGNING_POLICY }}
+          github-artifact-id: ${{ steps.upload-build.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: signed
 
       - name: Verify signature
+        if: env.SIGNING_POLICY != 'no-signing'
         shell: pwsh
         run: |
           foreach ($file in 'SQLIndexManager.UI.exe', 'SQLIndexManager.Core.dll') {
@@ -84,23 +89,25 @@ jobs:
           }
 
       # SignPath has already taken it; only the signed build is kept
-      - name: Delete unsigned build
+      - name: Delete build taken for signing
+        if: env.SIGNING_POLICY != 'no-signing'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/${{ steps.upload-unsigned.outputs.artifact-id }}"
+        run: gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/${{ steps.upload-build.outputs.artifact-id }}"
 
       # The files themselves: GitHub zips the artifact once on download
       - name: Upload signed build
+        if: env.SIGNING_POLICY != 'no-signing'
         uses: actions/upload-artifact@v7
         with:
           name: SQL Index Manager v${{ steps.version.outputs.value }}
           path: signed/
           if-no-files-found: error
 
-      - name: Pack signed build for release
+      - name: Pack build for release
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
-        run: Compress-Archive -Path signed/* -DestinationPath SQLIndexManager.zip
+        run: Get-ChildItem ${{ env.SIGNING_POLICY == 'no-signing' && 'Bin' || 'signed' }}/* -Exclude *.pdb | Compress-Archive -DestinationPath SQLIndexManager.zip
 
       - name: Create draft release
         if: startsWith(github.ref, 'refs/tags/')
