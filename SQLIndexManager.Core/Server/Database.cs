@@ -9,7 +9,7 @@ namespace SQLIndexManager {
     public string RecoveryModel { get; set; }
     public string LogReuseWait { get; set; }
     public DateTime CreateDate { get; set; }
-    public long TotalSize => DataUsedSize + LogSize;
+    public long TotalSize => DataSize + LogSize;
     public long DataSize { get; set; }
     public long DataUsedSize { get; set; }
     public long DataFreeSize => DataSize - DataUsedSize;
