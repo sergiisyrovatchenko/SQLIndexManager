@@ -115,6 +115,7 @@ $job.Fix($indexes)       # Maintenance
 * Visual Studio 2022/2026, DevExpress WinForms v25.2.8
 * DevExpress itself does not need to be installed: the build takes its packages from nuget.org
 * DevExpress license key in `%AppData%\DevExpress\DevExpress_License.txt`, without it the app is built as a trial
+* Run `DevExpress.NGen.cmd` once as administrator to make the application start faster
 
 ## Future plans
 
