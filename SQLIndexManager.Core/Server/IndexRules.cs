@@ -26,7 +26,7 @@ namespace SQLIndexManager {
     // Its statistics would be updated, but it was done lately or from enough rows: each only when it is switched on
     private static bool HasGoodStatistics(Index ix, Options o) =>
       ix.IndexStats != null && ix.FixType.IsUpdateStatistics()
-      && ((o.StatsIgnoreHoursEnabled && (DateTime.UtcNow - ix.IndexStats.Value).TotalHours < o.StatsIgnoreHours)
+      && ((o.StatsIgnoreHoursEnabled && (DateTime.Now - ix.IndexStats.Value).TotalHours < o.StatsIgnoreHours)
           || (o.StatsIgnoreSampledPercentEnabled && ix.StatsSampled > o.StatsIgnoreSampledPercent));
 
     public static void FindUnusedIndexes(List<Index> indexes) {

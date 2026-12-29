@@ -107,7 +107,7 @@ namespace SQLIndexManager {
         Try("Refresh failed", connection.Open);
         if (errors.Count == 0) {
           Try("Refresh disk info failed", () => disks = QueryEngine.GetDiskInfo(connection, _host.ServerInfo));
-          Try("Refresh databases failed", () => databases = QueryEngine.GetDatabases(connection));
+          Try("Refresh databases failed", () => databases = QueryEngine.GetDatabases(connection, _host.ServerInfo));
           if (databases.Count > 0 && !_host.ServerInfo.IsAzure)
             Try("Refresh database sizes failed", () => QueryEngine.RefreshDatabaseSize(connection, databases));
         }

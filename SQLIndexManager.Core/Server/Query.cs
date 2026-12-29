@@ -256,9 +256,6 @@ CREATE TABLE #Stats (
 )
 {9}
 
-DECLARE @MINUTE INT
-SET @MINUTE = DATEDIFF(MINUTE, GETUTCDATE(), GETDATE())
-
 IF OBJECT_ID('tempdb.dbo.#FKs') IS NOT NULL
     DROP TABLE #FKs
 
@@ -295,14 +292,14 @@ SELECT i.ObjectID
      , i.DataCompression
      , f.Fragmentation
      , f.PageSpaceUsed
-     , IndexStats       = DATEADD(MINUTE, -@MINUTE, STATS_DATE(i.ObjectID, i.IndexID))
+     , IndexStats       = STATS_DATE(i.ObjectID, i.IndexID)
      , IsLobLegacy      = ISNULL(lob.IsLobLegacy, 0)
      , IsLob            = ISNULL(lob.IsLob, 0)
      , IsSparse         = CAST(CASE WHEN p.ObjectID IS NULL THEN 0 ELSE 1 END AS BIT)
      , IsPartitioned    = CAST(CASE WHEN dds.[data_space_id] IS NOT NULL THEN 1 ELSE 0 END AS BIT)
      , FileGroupName    = fg.[name]
-     , CreateDate       = DATEADD(MINUTE, -@MINUTE, o.[create_date])
-     , ModifyDate       = DATEADD(MINUTE, -@MINUTE, o.[modify_date])
+     , CreateDate       = o.[create_date]
+     , ModifyDate       = o.[modify_date]
      , IsTable          = CAST(CASE WHEN o.[type] = 'U' THEN 1 ELSE 0 END AS BIT)
      , IsFKs            = CAST(CASE WHEN fk.ObjectID IS NULL THEN 0 ELSE 1 END AS BIT)
      , i.IsUnique
@@ -383,7 +380,7 @@ SELECT ObjectID     = d.[object_id]
      , UserImpact   = gs.[avg_user_impact]
      , TotalSeeks   = gs.[user_seeks]
      , TotalScans   = gs.[user_scans]
-     , LastRead     = DATEADD(MINUTE, -DATEDIFF(MINUTE, GETUTCDATE(), GETDATE()), ISNULL(gs.[last_user_scan], gs.[last_user_seek]))
+     , LastRead     = ISNULL(gs.[last_user_scan], gs.[last_user_seek])
      , IndexColumns =
                 CASE
                     WHEN d.[equality_columns] IS NOT NULL AND d.[inequality_columns] IS NOT NULL
@@ -405,7 +402,7 @@ IF OBJECT_ID('tempdb.dbo.#AllocationUnits') IS NOT NULL
 SELECT ObjectID   = p.[object_id]
      , RowsCount  = SUM(p.[rows])
      , PagesCount = SUM(t.[total_pages])
-     , IndexStats = DATEADD(MINUTE, -DATEDIFF(MINUTE, GETUTCDATE(), GETDATE()), STATS_DATE(p.[object_id], 1))
+     , IndexStats = STATS_DATE(p.[object_id], 1)
 INTO #AllocationUnits
 FROM sys.partitions p WITH(NOLOCK)
 JOIN (
@@ -486,15 +483,15 @@ WHERE [object_id] > 255
          , TotalSeeks   = NULLIF([user_seeks], 0)
          , TotalScans   = NULLIF([user_scans], 0)
          , TotalLookups = NULLIF([user_lookups], 0)
-         , LastWrite    = DATEADD(MINUTE, -@MINUTE, [last_user_update])
-         , LastRead     = DATEADD(MINUTE, -@MINUTE, (
+         , LastWrite    = [last_user_update]
+         , LastRead     = (
                                SELECT MAX(dt)
                                FROM (
                                    VALUES ([last_user_seek])
                                         , ([last_user_scan])
                                         , ([last_user_lookup])
                                ) t(dt)
-                          ))
+                          )
     FROM sys.dm_db_index_usage_stats WITH(NOLOCK)
     WHERE [database_id] = @DBID
 ";
@@ -620,6 +617,7 @@ SELECT ServerName         = @@SERVERNAME
      , Edition            = SERVERPROPERTY('Edition')
      , ServerVersion      = SERVERPROPERTY('ProductVersion')
      , IsSysAdmin         = CAST(IS_SRVROLEMEMBER('sysadmin') AS BIT)
+     , UtcOffset          = DATEDIFF(MINUTE, GETUTCDATE(), GETDATE())
 ";
 
     public const string DatabaseSizeList = @"
@@ -689,7 +687,7 @@ SELECT DatabaseId    = [database_id]
      , DatabaseName  = [name]
      , RecoveryModel = [recovery_model_desc]
      , LogReuseWait  = [log_reuse_wait_desc]
-     , CreateDate    = DATEADD(MINUTE, -DATEDIFF(MINUTE, GETUTCDATE(), GETDATE()), [create_date])
+     , CreateDate    = [create_date]
 FROM sys.databases WITH(NOLOCK)
 WHERE [state] = 0
     AND ISNULL(HAS_DBACCESS([name]), 1) = 1
@@ -727,7 +725,7 @@ SELECT Fragmentation    = [avg_fragmentation_in_percent]
      , PagesCount       = ISNULL(@ReservedPageCount, 0)
      , UnusedPagesCount = ISNULL(CASE WHEN ABS(@ReservedPageCount - @UnusedPagesCount) > 32 THEN @ReservedPageCount - @UnusedPagesCount END, 0)
      , RowsCount        = ISNULL(@RowsCount, 0)
-     , IndexStats       = DATEADD(MINUTE, -DATEDIFF(MINUTE, GETUTCDATE(), GETDATE()), STATS_DATE({0}, {1}))
+     , IndexStats       = STATS_DATE({0}, {1})
      , DataCompression  = @Compression
      , StatsSampled     = NULL
      , RowsSampled      = NULL
@@ -774,7 +772,7 @@ SELECT Fragmentation    = [avg_fragmentation_in_percent]
      , PagesCount       = ISNULL(@ReservedPageCount, 0)
      , UnusedPagesCount = ISNULL(CASE WHEN ABS(@ReservedPageCount - @UnusedPagesCount) > 32 THEN @ReservedPageCount - @UnusedPagesCount END, 0)
      , RowsCount        = ISNULL(@RowsCount, 0)
-     , IndexStats       = DATEADD(MINUTE, -DATEDIFF(MINUTE, GETUTCDATE(), GETDATE()), STATS_DATE({0}, {1}))
+     , IndexStats       = STATS_DATE({0}, {1})
      , DataCompression  = @Compression
      , StatsSampled     = @StatsSampled
      , RowsSampled      = @RowsSampled

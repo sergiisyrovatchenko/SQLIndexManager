@@ -115,7 +115,7 @@ namespace SQLIndexManager {
         case "LastWrite":
         case "LastRead":
           if (e.Value != null)
-            e.DisplayText = $"{((DateTime)e.Value).ToLocalTime():dd/MM/yy HH:mm}";
+            e.DisplayText = $"{(DateTime)e.Value:dd/MM/yy HH:mm}";
           break;
 
         case "FixType":

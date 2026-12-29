@@ -48,13 +48,13 @@ namespace SQLIndexManager {
       return r.IsDBNull(ordinal) ? null : r.GetString(ordinal);
     }
 
-    public static List<Database> GetDatabases(SqlConnection connection) =>
+    public static List<Database> GetDatabases(SqlConnection connection, ServerInfo serverInfo) =>
       Rows(connection, Query.DatabaseList).Select(r => new Database {
         DatabaseId    = r.Get<int>(nameof(Database.DatabaseId)),
         DatabaseName  = r.GetText(nameof(Database.DatabaseName)),
         RecoveryModel = r.GetText(nameof(Database.RecoveryModel)),
         LogReuseWait  = r.GetText(nameof(Database.LogReuseWait)),
-        CreateDate    = r.Get<DateTime>(nameof(Database.CreateDate))
+        CreateDate    = serverInfo.ToLocal(r.Get<DateTime>(nameof(Database.CreateDate)))
       }).ToList();
 
     private const int DatabaseSizeBatchSize = 24;
@@ -131,7 +131,8 @@ namespace SQLIndexManager {
         r.GetText("ProductUpdateLevel"),
         r.GetText("Edition"),
         r.GetText("ServerVersion"),
-        r.GetNullable<bool>("IsSysAdmin") ?? false
+        r.GetNullable<bool>("IsSysAdmin") ?? false,
+        r.GetNullable<int>("UtcOffset")
       )).FirstOrDefault() ?? throw new InvalidOperationException("Server info is not available");
 
     #region Indexes
@@ -230,15 +231,15 @@ namespace SQLIndexManager {
         IsFiltered       = r.Get<bool>(nameof(Index.IsFiltered)),
         FilterDefinition = r.GetText(nameof(Index.FilterDefinition)),
         FillFactor       = r.Get<int>("FillFactorValue"),
-        IndexStats       = r.GetNullable<DateTime>(nameof(Index.IndexStats)),
+        IndexStats       = serverInfo.ToLocal(r.GetNullable<DateTime>(nameof(Index.IndexStats))),
         TotalUpdates     = r.GetNullable<long>(nameof(Index.TotalUpdates)),
         TotalSeeks       = r.GetNullable<long>(nameof(Index.TotalSeeks)),
         TotalScans       = r.GetNullable<long>(nameof(Index.TotalScans)),
         TotalLookups     = r.GetNullable<long>(nameof(Index.TotalLookups)),
-        LastWrite        = r.GetNullable<DateTime>(nameof(Index.LastWrite)),
-        LastRead         = r.GetNullable<DateTime>(nameof(Index.LastRead)),
-        CreateDate       = r.Get<DateTime>(nameof(Index.CreateDate)),
-        ModifyDate       = r.Get<DateTime>(nameof(Index.ModifyDate)),
+        LastWrite        = serverInfo.ToLocal(r.GetNullable<DateTime>(nameof(Index.LastWrite))),
+        LastRead         = serverInfo.ToLocal(r.GetNullable<DateTime>(nameof(Index.LastRead))),
+        CreateDate       = serverInfo.ToLocal(r.Get<DateTime>(nameof(Index.CreateDate))),
+        ModifyDate       = serverInfo.ToLocal(r.Get<DateTime>(nameof(Index.ModifyDate))),
         DataCompression  = (DataCompression)r.Get<byte>(nameof(Index.DataCompression)),
         Fragmentation    = r.GetNullable<double>(nameof(Index.Fragmentation)),
         PageSpaceUsed    = r.GetNullable<double>(nameof(Index.PageSpaceUsed)),
@@ -262,7 +263,7 @@ namespace SQLIndexManager {
     private static Index ReadMissingIndex(SqlDataReader r, string databaseName, ServerInfo serverInfo) {
       string objectName = r.GetText(nameof(Index.ObjectName));
       string columns = r.GetText(nameof(Index.IndexColumns));
-      DateTime? lastRead = r.GetNullable<DateTime>(nameof(Index.LastRead));
+      DateTime? lastRead = serverInfo.ToLocal(r.GetNullable<DateTime>(nameof(Index.LastRead)));
 
       return new Index {
         DatabaseName       = databaseName,
@@ -278,7 +279,7 @@ namespace SQLIndexManager {
         RowsCount          = r.Get<long>(nameof(Index.RowsCount)),
         FileGroupName      = "PRIMARY",
         IndexType          = IndexType.MISSING_INDEX,
-        IndexStats         = r.GetNullable<DateTime>(nameof(Index.IndexStats)),
+        IndexStats         = serverInfo.ToLocal(r.GetNullable<DateTime>(nameof(Index.IndexStats))),
         TotalSeeks         = r.GetNullable<long>(nameof(Index.TotalSeeks)),
         TotalScans         = r.GetNullable<long>(nameof(Index.TotalScans)),
         LastRead           = lastRead,
@@ -370,7 +371,7 @@ namespace SQLIndexManager {
         Dictionary<string, object> row = ReadSingleRow(connection, sql);
 
         if (ix.FixType == IndexOp.CREATE_INDEX) {
-          ix.IndexStats = DateTime.UtcNow;
+          ix.IndexStats = DateTime.Now;
           ix.Fragmentation = 0;
         }
         else if (ix.FixType == IndexOp.DISABLE_INDEX || ix.FixType == IndexOp.DROP_INDEX || ix.FixType == IndexOp.DROP_TABLE || ix.FixType == IndexOp.TRUNCATE_TABLE) {
@@ -388,7 +389,7 @@ namespace SQLIndexManager {
           ix.UnusedPagesCount = row.Get<long>(nameof(Index.UnusedPagesCount));
           ix.RowsCount = row.Get<long>(nameof(Index.RowsCount));
           ix.DataCompression = (DataCompression)row.Get<byte>(nameof(Index.DataCompression));
-          ix.IndexStats = row.GetNullable<DateTime>(nameof(Index.IndexStats));
+          ix.IndexStats = serverInfo.ToLocal(row.GetNullable<DateTime>(nameof(Index.IndexStats)));
           ix.StatsSampled = row.GetNullable<double>(nameof(Index.StatsSampled)) ?? ix.StatsSampled;
           ix.RowsSampled = row.GetNullable<long>(nameof(Index.RowsSampled)) ?? ix.RowsSampled;
 

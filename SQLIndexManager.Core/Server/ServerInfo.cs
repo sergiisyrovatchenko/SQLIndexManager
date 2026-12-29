@@ -1,4 +1,6 @@
-﻿namespace SQLIndexManager {
+﻿using System;
+
+namespace SQLIndexManager {
 
   public class ServerInfo {
 
@@ -14,6 +16,11 @@
     public readonly int MajorVersion;
     private readonly int MinorVersion;
     private readonly int PatchVersion;
+
+    private readonly TimeSpan _toLocal;
+
+    public DateTime ToLocal(DateTime time) => time + _toLocal;
+    public DateTime? ToLocal(DateTime? time) => time + _toLocal;
 
     public bool IsAzure => Edition == "SQL Azure";
     private bool IsMaxEdititon => Edition.StartsWith("Enterprise") || Edition.StartsWith("Developer");
@@ -68,13 +75,16 @@
       }
     }
 
-    public ServerInfo(string serverName, string productLevel, string productUpdateLevel, string edition, string serverVersion, bool isSysAdmin) {
+    public ServerInfo(string serverName, string productLevel, string productUpdateLevel, string edition, string serverVersion, bool isSysAdmin, int? utcOffset = null) {
       ServerName = serverName;
       ProductLevel = productLevel;
       ProductUpdateLevel = productUpdateLevel;
       Edition = edition;
       Version = serverVersion;
       IsSysAdmin = isSysAdmin;
+
+      if (utcOffset is int minutes)
+        _toLocal = TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow) - TimeSpan.FromMinutes(Math.Round(minutes / 15.0) * 15);
 
       MajorVersion = int.Parse(serverVersion.Split('.')[0]);
       MinorVersion = int.Parse(serverVersion.Split('.')[1]);

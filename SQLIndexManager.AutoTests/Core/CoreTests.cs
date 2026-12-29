@@ -21,6 +21,23 @@ namespace SQLIndexManager.AutoTests.Core {
       Assert.AreEqual("", string.Join("|", references.Where(_ => _.StartsWith("DevExpress") || _ == "System.Windows.Forms" || _ == "System.Drawing" || _ == "System.Security" || _.StartsWith("Presentation"))));
     }
 
+    // From the clock of the server to ours. In the same time zone nothing is changed, whatever the season of the date
+    [TestMethod]
+    public void TheDates_AreInOurTime() {
+      int ours = (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes;
+      DateTime summer = new DateTime(2026, 7, 1, 12, 0, 0), winter = new DateTime(2026, 1, 1, 12, 0, 0);
+      string Of(int? offset) {
+        ServerInfo server = new ServerInfo("S", "RTM", "", "Developer Edition", "16.0.1000", false, offset);
+        return string.Join(" ", new[] { summer, winter }.Select(_ => (server.ToLocal(_) - _).TotalMinutes));
+      }
+      Assert.AreEqual("0 0", Of(ours));
+      Assert.AreEqual("0 0", Of(null), "not known");
+      Assert.AreEqual("0 0", Of(ours + 1), "its two clocks were read apart");
+      Assert.AreEqual("180 180", Of(ours - 180), "it is behind");
+      Assert.AreEqual("-330 -330", Of(ours + 330), "it is ahead by five hours and a half");
+      Assert.IsNull(new ServerInfo("S", "RTM", "", "", "16.0.1000", false, 0).ToLocal((DateTime?)null));
+    }
+
     // Each condition counts only when it is switched on
     [TestMethod]
     public void GoodStatistics_AreLeftOut() {
@@ -29,7 +46,7 @@ namespace SQLIndexManager.AutoTests.Core {
         options.MinIndexSize = 0;
         Options.Default = options;
         Index Ix(string name, int hours, double sampled) => new Index {
-          IndexName = name, IndexType = IndexType.NONCLUSTERED, Fragmentation = 1, IndexColumns = name, IndexStats = DateTime.UtcNow.AddHours(-hours), StatsSampled = sampled
+          IndexName = name, IndexType = IndexType.NONCLUSTERED, Fragmentation = 1, IndexColumns = name, IndexStats = DateTime.Now.AddHours(-hours), StatsSampled = sampled
         };
         return string.Join(" ", IndexRules.FindFragmented(new[] { Ix("old", 90, 10), Ix("new", 1, 10), Ix("sampled", 90, 99) }).Select(_ => _.IndexName).OrderBy(_ => _));
       }
