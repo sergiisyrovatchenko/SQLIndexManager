@@ -245,7 +245,7 @@
             buttonCopy.TabIndex = 0;
             buttonCopy.TabStop = false;
             buttonCopy.Text = "Copy";
-            buttonCopy.ToolTip = "Copy these settings as JSON, for SQLIndexManager.Maintenance.ps1 -Json '...'";
+            buttonCopy.ToolTip = "Copy settings as JSON for SQLIndexManager.Maintenance.ps1";
             buttonCopy.Click += new System.EventHandler(this.ButtonCopyClick);
             // 
             // buttonRestore

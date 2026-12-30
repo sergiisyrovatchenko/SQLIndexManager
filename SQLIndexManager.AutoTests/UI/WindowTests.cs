@@ -53,7 +53,7 @@ namespace SQLIndexManager.AutoTests.UI {
       });
 
       StringAssert.StartsWith(designer, "FixType:");
-      StringAssert.StartsWith(changed, "IndexName:210F ");
+      StringAssert.StartsWith(changed, "IndexName:220F ");
       StringAssert.Contains(changed, "ObjectName:333");
       Assert.AreEqual(changed, Shown(), "the next start");
       Assert.AreEqual(changed, Shown(), "and the one after it");
@@ -84,7 +84,7 @@ namespace SQLIndexManager.AutoTests.UI {
       GridView view = (GridView)form.Open(Probe.Server("TEST")).Grid.MainView;
       Application.DoEvents();
       view.Columns["RowsCount"].SortOrder = ColumnSortOrder.Ascending;
-      Assert.AreEqual("Sort Ascending: SortAscending|Sort Descending: SortDescending|Clear All Sorting: ClearSort|- Hide This Column: HideColumn|Column Chooser: ColumnChooser|- Filter Editor...: Filter|- Freeze Column: AutoHide|- Restore Default Layout: ResetLayout",
+      Assert.AreEqual("Sort Ascending: SortAscending|Sort Descending: SortDescending|Clear All Sorting: ClearSort|- Hide This Column: HideColumn|Column Chooser: ColumnChooser|- Filter Editor...: Filter|- Freeze Column: AutoHide|- Show Filter Row: Filter|- Restore Default Layout: ResetLayout",
                       Items(HeaderMenu(view, "RowsCount")));
 
       view.Columns["Progress"].Visible = true;
@@ -160,8 +160,8 @@ namespace SQLIndexManager.AutoTests.UI {
     [TestMethod]
     public void AColumnTheDesignerChanged_IsTheDesigners() => Probe.OnStaThread(() => {
       string designer = Shown();
-      Settings.Store.Set(Key, "ObjectName=400,0,154,3,0;Gone=50,1,50,1,0;IndexName=300,-1,210,99,0;SchemaName=junk;TotalScans=1");
-      Assert.AreEqual(designer.Replace("IndexName:210", "IndexName:300").Replace("ObjectName:155 ", "").Insert(0, "ObjectName:155 "), Shown(),
+      Settings.Store.Set(Key, "ObjectName=400,0,154,3,0;Gone=50,1,50,1,0;IndexName=300,-1,220,99,0;SchemaName=junk;TotalScans=1");
+      Assert.AreEqual(designer.Replace("IndexName:220", "IndexName:300").Replace("ObjectName:160 ", "").Insert(0, "ObjectName:160 "), Shown(),
                       "the width and the place are taken apart from each other, what cannot be read is left out");
     });
 
@@ -347,7 +347,7 @@ namespace SQLIndexManager.AutoTests.UI {
     // The bars of every grid are of the palette of Execution Plan Viewer: plain, with an outline
     [TestMethod]
     public void TheBars_AreInTheViewersColours() => Probe.OnStaThread(() => Probe.WithWindow(form => {
-      string[] palette = { "F8C6C5", "C2DBF8", "CFECC2", "C0ECE7", "DCCEF1", "FBF0B0" };
+      string[] palette = { "F8C6C5", "C2DBF8", "CFECC2", "C0ECE7", "DCCEF1", "FBF0B0", "E0EDFB", "DFF5F3", "FDF7D7", "E7F5E0" }; // The last four are half as strong, of the used space and of the usage
       GridView indexes = (GridView)form.Open(Probe.Server("TEST")).Grid.MainView, overview = (GridView)Probe.Field<OverviewPage>(form, "overview").Grid.MainView;
       using (DatabaseBox databases = Databases())
         foreach (GridView view in new[] { indexes, overview, Probe.Field<GridView>(databases, "view") })
@@ -400,9 +400,69 @@ namespace SQLIndexManager.AutoTests.UI {
       string Icon(DevExpress.Utils.Menu.DXMenuItem item) => GridLayoutTests.Icon(item);
       string Items(System.Collections.IEnumerable items) => string.Join("|", items.Cast<DevExpress.Utils.Menu.DXMenuItem>().Select(_ => $"{_.Caption}: {Icon(_)}"));
 
-      Assert.AreEqual("Change Fix Action: Swap|Copy Fix Script: Script|Copy Value: TextBlock|Filter Value: Filter|Exclude Value: ClearFilter", Items(menu.Items));
+      Assert.AreEqual("Change Fix Action: Swap|Copy Fix Script: Script|Copy Value: TextBlock|Filter Value: Filter|Exclude Value: ClearFilter|Show Filter Row: Filter", Items(menu.Items));
       string[] kinds = ((DevExpress.Utils.Menu.DXSubMenuItem)menu.Items[0]).Items.Cast<DevExpress.Utils.Menu.DXMenuItem>().Select(Icon).ToArray();
       Assert.AreEqual("Indexes 9|Stats 3|Eraser 1|Close 1|Cancel 1|StepForward 1", string.Join("|", kinds.GroupBy(_ => _).Select(_ => $"{_.Key} {_.Count()}")));
+    }));
+
+    // How an index is made is told over its name alone
+    [TestMethod]
+    public void TheScriptOfAnIndex_IsOverItsName() => Probe.OnStaThread(() => Probe.WithTab((tab, view) => {
+      view.GridControl.DataSource = new List<Index> { new Index { DatabaseName = "db", SchemaName = "dbo", ObjectName = "T", IndexName = "IX_T", IndexType = IndexType.NONCLUSTERED, IndexColumns = "[ID]", FileGroupName = "PRIMARY", FixType = IndexOp.REBUILD } };
+      Application.DoEvents();
+      bool IsTold(string field) {
+        Rectangle cell = ((GridViewInfo)view.GetViewInfo()).GetGridCellInfo(0, view.Columns[field]).Bounds;
+        DevExpress.Utils.ToolTipControllerGetActiveObjectInfoEventArgs e = new DevExpress.Utils.ToolTipControllerGetActiveObjectInfoEventArgs(view.GridControl, null, null, new Point(cell.X + 5, cell.Y + 5));
+        Probe.Call(tab, "GetActiveObjectInfo", null, e);
+        return e.Info != null;
+      }
+      Assert.AreEqual("FixType|IndexName", string.Join("|", new[] { "FixType", "DatabaseName", "ObjectName", "IndexName", "IndexType", "PagesCount", "RowsCount" }.Where(IsTold)), "that of the fix is another one");
+    }));
+
+    // The row to filter by comes and goes by the menu; its cells can be typed in only meanwhile, for nothing else in them has the focus
+    [TestMethod]
+    public void TheFilterRow_IsShownByTheMenu() => Probe.OnStaThread(() => Probe.WithTab((tab, view) => {
+      Index Ix(int i) => new Index { ObjectName = $"T{i}", IndexType = i % 2 == 0 ? IndexType.NONCLUSTERED : IndexType.CLUSTERED, FixType = i < 4 ? IndexOp.REBUILD : IndexOp.REORGANIZE, PagesCount = i * 128, RowsCount = i, Fragmentation = i, IndexStats = new DateTime(2026, 1, i, 5, 0, 0) };
+      List<Index> indexes = Enumerable.Range(1, 12).Select(Ix).ToList();
+      view.GridControl.DataSource = indexes;
+      Application.DoEvents();
+
+      string Focusable() => string.Join("|", view.Columns.Where(_ => _.OptionsColumn.AllowFocus).Select(_ => _.FieldName));
+      string before = Focusable();
+      void Press(string caption) {
+        view.TopRowIndex = 0;
+        view.MakeColumnVisible(view.Columns["ObjectName"]);
+        Application.DoEvents();
+        Rectangle cell = ((GridViewInfo)view.GetViewInfo()).GetGridCellInfo(0, view.Columns["ObjectName"]).Bounds;
+        DevExpress.XtraGrid.Menu.GridViewMenu menu = new DevExpress.XtraGrid.Menu.GridViewMenu(view);
+        Probe.Call(tab, "GridPopupMenuShowing", view, new DevExpress.XtraGrid.Views.Grid.PopupMenuShowingEventArgs(GridMenuType.Row, menu, view.CalcHitInfo(new Point(cell.X + 3, cell.Y + 3)), true));
+        menu.Items.Cast<DevExpress.Utils.Menu.DXMenuItem>().Single(_ => _.Caption == caption).GenerateClickEvent();
+        Application.DoEvents();
+      }
+
+      Assert.IsFalse(view.OptionsView.ShowAutoFilterRow, "not until it is asked for");
+      Press("Show Filter Row");
+      Assert.IsTrue(view.OptionsView.ShowAutoFilterRow && view.Columns["ObjectName"].OptionsColumn.AllowFocus && view.Columns["PagesCount"].OptionsColumn.AllowFocus);
+      int Shown(string field, object value) {
+        view.ActiveFilter.Clear();
+        view.SetRowCellValue(GridControl.AutoFilterRowHandle, field, value);
+        return view.DataRowCount;
+      }
+      Assert.AreEqual("4 6 3 3 5 2", string.Join(" ", Shown("ObjectName", "1"), Shown("IndexType", "non"), Shown("FixType", "build"), Shown("PagesCount", 1280L), Shown("RowsCount", 8L), Shown("Fragmentation", 11.0)));
+
+      // By the value of a cell it is just that one, whatever the row does with what is typed
+      view.ActiveFilter.Clear();
+      foreach ((string field, int count) in new[] { ("ObjectName", 1), ("IndexType", 6), ("FixType", 3), ("PagesCount", 1), ("RowsCount", 1), ("IndexStats", 1), ("LastUsage", 12) }) {
+        view.FocusedRowHandle = view.LocateByValue("ObjectName", "T1");
+        Probe.Call(tab, "FilterValue", view.Columns[field]);
+        Assert.AreEqual(count, view.DataRowCount, field);
+        view.ActiveFilter.Clear();
+      }
+
+      Assert.AreEqual("4 5 6", string.Join(" ", Shown("ObjectName", "1"), Shown("RowsCount", 8L), Shown("IndexType", "non")), "then the row is as it was");
+      Shown("ObjectName", "1");
+      Press("Hide Filter Row");
+      Assert.AreEqual($"False 4 {before}", $"{view.OptionsView.ShowAutoFilterRow} {view.DataRowCount} {Focusable()}", "what is filtered stays so");
     }));
 
     // What the search hides stays chosen

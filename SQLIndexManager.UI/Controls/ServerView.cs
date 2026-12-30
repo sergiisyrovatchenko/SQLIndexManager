@@ -1,20 +1,19 @@
-﻿using System;
+﻿using DevExpress.Utils;
+using DevExpress.Utils.Menu;
+using DevExpress.Utils.Svg;
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Columns;
+using DevExpress.XtraGrid.Views.Base;
+using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraGrid.Views.Grid.ViewInfo;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.Utils;
-using DevExpress.Utils.Menu;
-using DevExpress.Utils.Svg;
-using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Repository;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Base;
-using DevExpress.XtraGrid.Views.Grid;
-using DevExpress.XtraGrid.Views.Grid.ViewInfo;
 
 namespace SQLIndexManager {
 
@@ -70,6 +69,7 @@ namespace SQLIndexManager {
       popupIndexOperation.DataSource = Enum.GetValues(typeof(IndexOp)).Cast<IndexOp>().ToList();
 
       GridMethod.ApplyDisplayFormats(view);
+      GridFilter.ApplyRow(view, typeof(Index));
       new RowChecks(view, row => ((Index)row).IsSelected, Check, Tell);
       _barsTimer.Tick += (s, e) => {
         _barsTimer.Stop();
@@ -226,6 +226,7 @@ namespace SQLIndexManager {
         bool isDatabaseSelectionEqual = _host.Databases.OrderBy(t => t).SequenceEqual(dbs.OrderBy(t => t));
 
         _host.Databases = dbs;
+        _only = null; // Whole databases from now on
         Settings.SaveChoices(_host);
 
         if (Settings.ShowWhenConnectionChanged && (!isDatabaseSelectionEqual || isConnectionChanged))
@@ -332,9 +333,28 @@ namespace SQLIndexManager {
         Dialogs.ShowErrorFrom(error, what, _host.ServerInfo);
     }
 
+    // What the tab is of when it was opened with a choice, all of it again at every scan. Null: of whole databases
+    private IReadOnlyList<ChosenIndex> _only;
+    private readonly HashSet<(string, int, int, int)> _unchecked = new HashSet<(string, int, int, int)>(); // By the user, of these
+
+    private static (string, int, int, int) KeyOf(Index index) => (index.DatabaseName, index.ObjectId, index.IndexId, index.PartitionNumber);
+
+    // These alone, chosen on the tab of the databases: all are shown and checked, nothing is done with them yet
+    internal void Scan(IReadOnlyList<ChosenIndex> only) {
+      _only = only;
+      Scan();
+    }
+
     public async void Scan() {
       if (IsWorking || _host.Databases.Count == 0) return;
 
+      IReadOnlyList<ChosenIndex> only = _only;
+      foreach (Index index in only == null ? new List<Index>() : Indexes ?? new List<Index>()) {
+        if (index.IsSelected)
+          _unchecked.Remove(KeyOf(index));
+        else
+          _unchecked.Add(KeyOf(index));
+      }
       grid.DataSource = null;
 
       RestoreSortRules();
@@ -350,10 +370,13 @@ namespace SQLIndexManager {
 
       (ServerViewState state, Exception error) = await Run(ServerViewState.Scanning, ps, Options, (job, connections) => {
         try {
-          IndexScanner.Scan(job.Host, connections, scanned, ps, progress);
+          if (only == null)
+            IndexScanner.Scan(job.Host, connections, scanned, ps, progress);
+          else
+            Options.Use(ChosenIndex.WithoutLimits(job.Options), () => IndexScanner.Scan(job.Host, connections, scanned, ps, progress, only.SelectMany(_ => _.Keys).ToList()));
         }
         finally {
-          indexes = IndexRules.FindFragmented(scanned); // After an error too: the databases read before it are shown
+          indexes = only == null ? IndexRules.FindFragmented(scanned) : ChosenIndex.Describe(scanned); // After an error too: the databases read before it are shown
         }
       });
       if (IsDisposed) return;
@@ -363,7 +386,16 @@ namespace SQLIndexManager {
       _ps.IndexesSize = indexes.Sum(_ => _.PagesCount);
       _ps.UnusedSpace = indexes.Sum(_ => _.UnusedPagesCount);
 
-      Log($"Processed: {scanned.Count}. Fragmented: {_ps.Indexes}{(_ps.Indexes == 0 ? ". No indexes found. Try searching again or change settings..." : string.Empty)}");
+      if (only != null) {
+        foreach (Index index in indexes)
+          index.IsSelected = !_unchecked.Contains(KeyOf(index));
+        List<ChosenIndex> gone = state != ServerViewState.Done ? new List<ChosenIndex>() : only.Where(_ => !indexes.Exists(index => index.DatabaseName == _.Database && _.Has(index))).ToList();
+        if (gone.Count > 0)
+          Output.Log($"Not found, dropped or empty: {gone.Count}", string.Join(Environment.NewLine, gone), _host.Server);
+        Log($"Chosen: {only.Count}{(gone.Count == 0 ? null : $". Not found: {gone.Count}")}");
+      }
+      else
+        Log($"Processed: {scanned.Count}. Fragmented: {_ps.Indexes}{(_ps.Indexes == 0 ? ". No indexes found. Try searching again or change settings..." : string.Empty)}");
 
       grid.DataSource = indexes;
       End(state, error, "Scan indexes");
@@ -546,6 +578,10 @@ namespace SQLIndexManager {
       if (e.MenuType == GridMenuType.Column) {
         bool isFrozen = col.Fixed != FixedStyle.None;
         e.Menu.Items.Add(isFrozen ? "Unfreeze Column" : "Freeze Column", Icons.AutoHide, () => FreezeColumn(col, !isFrozen), true);
+        AddFilterRowItem(e.Menu);
+      }
+      else if (e.HitInfo.RowHandle == GridControl.AutoFilterRowHandle) {
+        AddFilterRowItem(e.Menu);
       }
       else if (e.MenuType == GridMenuType.Row) {
         if (view.OptionsBehavior.Editable)
@@ -557,8 +593,13 @@ namespace SQLIndexManager {
 
         if (view.OptionsBehavior.Editable && Excludable.ContainsKey(col.FieldName))
           e.Menu.Items.Add("Exclude Value", Icons.ClearFilter, () => ExcludeValue(col));
+        AddFilterRowItem(e.Menu);
       }
     }
+
+    // The row to filter by is there only when it is asked for
+    private void AddFilterRowItem(DXPopupMenu menu) =>
+      menu.Items.Add(view.OptionsView.ShowAutoFilterRow ? "Hide Filter Row" : "Show Filter Row", Icons.Filter, () => GridFilter.ToggleRow(view), true);
 
     // The operations this server can do, for all the indexes shown at once
     private DXSubMenuItem FixActions() {
@@ -600,7 +641,7 @@ namespace SQLIndexManager {
 
     private void CopyValue(GridColumn col) => Dialogs.Copy(FindForm(), view.GetFocusedRowCellValue(col)?.ToString());
 
-    private void FilterValue(GridColumn col) => view.SetRowCellValue(GridControl.AutoFilterRowHandle, col, view.GetFocusedRowCellValue(col));
+    private void FilterValue(GridColumn col) => GridFilter.ByValue(view, col, view.FocusedRowHandle);
 
     // The columns a value of which can be left out, with the way to it
     private static readonly Dictionary<string, Func<Index, string>> Excludable = new Dictionary<string, Func<Index, string>> {
@@ -642,8 +683,10 @@ namespace SQLIndexManager {
           markup = SqlHighlighter.ToMarkup(GetQuery(index), index.Error);
         else if (fix)
           markup = string.IsNullOrEmpty(GetQuery(index)) ? null : SqlHighlighter.ToMarkup(GetFixScript(index));
-        else
+        else if (info.Column.FieldName == nameof(Index.IndexName))
           markup = SqlHighlighter.ToMarkup(FixScript.CreateWithDuplicates(index));
+        else
+          return; // The grid tells the text of a cell that is cut
         if (markup == null)
           return;
 

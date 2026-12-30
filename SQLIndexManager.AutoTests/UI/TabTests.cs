@@ -320,7 +320,7 @@ namespace SQLIndexManager.AutoTests.UI {
       form.Ask = (text, yes, no) => true;
       BarItem Item(string name) => Probe.Field<BarItem>(form, name);
       string Buttons() => string.Concat(new[] { "buttonDatabases", "buttonRefreshIndex", "buttonFix" }.Select(_ => Item(_).Enabled ? '1' : '0'))
-                        + (Item("buttonFix").ImageOptions.SvgImage == Icons.StopOutline ? " stop" : " fix");
+                        + (Item("buttonRefreshIndex").ImageOptions.SvgImage == Icons.StopOutline ? " stop" : " refresh");
 
       bool IsDrawnEnabled(string name) {
         bool? enabled = null;
@@ -330,14 +330,14 @@ namespace SQLIndexManager.AutoTests.UI {
         return enabled.Value;
       }
 
-      Assert.AreEqual("000 fix", Buttons(), "the Overview");
+      Assert.AreEqual("000 refresh", Buttons(), "the Overview");
       Assert.IsTrue(Item("buttonNewConnection").Enabled && Item("buttonOptions").Enabled);
 
       ServerView idle = form.Open(Probe.Server("IDLE"));
-      Assert.AreEqual("110 fix", Buttons(), "nothing to fix yet");
+      Assert.AreEqual("110 refresh", Buttons(), "nothing to fix yet");
       idle.Grid.DataSource = Indexes("T", "U");
       ((GridView)idle.Grid.MainView).SelectRow(0);
-      Assert.AreEqual("111 fix", Buttons(), "an index is chosen");
+      Assert.AreEqual("111 refresh", Buttons(), "an index is chosen");
       Assert.IsTrue(IsDrawnEnabled("buttonFix"), "and it is seen at once, without going to another tab");
       ((GridView)idle.Grid.MainView).ClearSelection();
       Assert.IsFalse(Item("buttonFix").Enabled || IsDrawnEnabled("buttonFix"));
@@ -346,19 +346,19 @@ namespace SQLIndexManager.AutoTests.UI {
       ServerView working = form.Open(host());
       Item("buttonRefreshIndex").PerformClick();
       Assert.IsTrue(working.IsWorking && !idle.IsWorking, "a click is for the tab shown");
-      Assert.AreEqual("001 stop", Buttons(), "Fix is Stop while the tab works");
+      Assert.AreEqual("010 stop", Buttons(), "Refresh is Stop while the tab works");
       PopupMenu scripts = Probe.Field<PopupMenu>(form, "popupFix");
       scripts.ShowPopup(System.Drawing.Point.Empty);
       Assert.IsFalse(scripts.Visible, "no scripts of what is being read");
-      Item("buttonFix").PerformClick();
+      Item("buttonRefreshIndex").PerformClick();
       Assert.IsFalse(working.IsStopping, "the second click of a double one does not stop what the first began");
       Strip(form).SelectedPage = Page(form, idle);
-      Assert.AreEqual("111 fix", Buttons(), "the idle tab is not held by the other one");
+      Assert.AreEqual("111 refresh", Buttons(), "the idle tab is not held by the other one");
 
       Strip(form).SelectedPage = Page(form, working);
-      Item("buttonFix").PerformClick();
+      Item("buttonRefreshIndex").PerformClick();
       Assert.AreEqual("000 stop", Buttons(), "being stopped");
-      Assert.IsTrue(Probe.WaitFor(() => Buttons() == "110 fix"), "and it can be scanned again");
+      Assert.IsTrue(Probe.WaitFor(() => Buttons() == "110 refresh"), "and it can be scanned again");
     })));
 
     // While a fix runs, not only when it has ended: the bars of all the columns, of the rows before too
@@ -418,7 +418,9 @@ namespace SQLIndexManager.AutoTests.UI {
       Assert.IsTrue(Probe.WaitFor(() => tab.IsPaused));
       Assert.AreEqual("Paused 0 / 2 Waiting Waiting", $"{tab.Status} {tab.Progress.IndexesText} {indexes[0].Progress} {indexes[1].Progress}");
       Assert.AreEqual("Continue|Stop", Commands(tab));
-      Assert.IsTrue(fix.Enabled && fix.Caption == "Continue" && !tab.HasScript);
+      Probe.Call(form, "OnPopupFixOpening", null, new System.ComponentModel.CancelEventArgs());
+      BarItem Command(string name) => Probe.Field<BarItem>(form, name);
+      Assert.AreEqual("True Continue maintenance False", $"{fix.Enabled} {Command("buttonRun").Caption} {Command("buttonCopyFix").Enabled || Command("buttonSaveFix").Enabled}", "no scripts of what is begun");
       Assert.AreSame(Icons.PauseOutline, Page(form, tab).ImageOptions.SvgImage);
 
       // Its rest is not given up without a question
@@ -503,10 +505,37 @@ namespace SQLIndexManager.AutoTests.UI {
       _ = tab.Stop();
     }), silent: false));
 
+    // The commands of a fix are in the menu of a button that does nothing by itself
+    [TestMethod]
+    public void TheMaintenance_IsAMenu() => Probe.OnStaThread(() => WithSilentServer(host => Probe.WithWindow(form => {
+      form.Ask = (text, yes, no) => true;
+      ServerView tab = form.Open(host());
+      List<Index> indexes = Indexes("T");
+      indexes[0].IsSelected = true;
+      tab.Grid.DataSource = indexes;
+      BarButtonItem menu = Probe.Field<BarButtonItem>(form, "buttonFix");
+      PopupMenu popup = Probe.Field<PopupMenu>(form, "popupFix");
+      Assert.IsTrue(Probe.WaitFor(() => menu.Enabled) && menu.ActAsDropDown && menu.ImageOptions.SvgImage == Icons.RunOutline);
+      System.ComponentModel.CancelEventArgs opening = new System.ComponentModel.CancelEventArgs();
+      Probe.Call(form, "OnPopupFixOpening", null, opening);
+      Assert.IsFalse(opening.Cancel);
+      Assert.AreEqual("Run maintenance True|Copy Fix Script True|Save Fix Script True", string.Join("|", popup.ItemLinks.Cast<BarItemLink>().Select(_ => $"{_.Item.Caption} {_.Item.Enabled}")));
+
+      popup.ItemLinks[0].Item.PerformClick();
+      Assert.IsTrue(tab.IsWorking);
+      Assert.AreEqual("Stop False", $"{Probe.Field<BarItem>(form, "buttonRefreshIndex").Caption} {menu.Enabled}");
+      Assert.IsTrue(Press(form, Keys.F5));
+      Assert.IsFalse(tab.IsStopping, "F5 only reads anew");
+      System.Threading.Thread.Sleep(SystemInformation.DoubleClickTime + 50);
+      Probe.Field<BarItem>(form, "buttonRefreshIndex").PerformClick();
+      Assert.IsTrue(tab.IsStopping);
+      Assert.IsTrue(Probe.WaitFor(() => !tab.IsWorking));
+    })));
+
     // Every command has its SVG, no picture of the old set is left beside them
     [TestMethod]
     public void TheCommands_HaveSvgIcons() => Probe.OnStaThread(() => Probe.WithWindow(form => {
-      string[] commands = { "buttonNewConnection", "buttonDatabases", "buttonRefreshIndex", "buttonFix", "buttonCopyFix", "buttonSaveFix", "buttonOptions",
+      string[] commands = { "buttonNewConnection", "buttonDatabases", "buttonRefreshIndex", "buttonRun", "buttonCopyFix", "buttonSaveFix", "buttonOptions",
                             "buttonAutoScroll", "buttonLog", "buttonUpdate", "labelServerInfo", "labelElapsedTime", "labelSavedSpace", "labelIndexesSize", "labelIndexes", "labelErrors" };
       foreach (string name in commands) {
         BarItemImageOptions icon = Probe.Field<BarItem>(form, name).ImageOptions;
@@ -545,6 +574,40 @@ namespace SQLIndexManager.AutoTests.UI {
     }
 
     // Changed in one tab, the settings are its own and those the next one opens with
+    // From any tab, as the icon of the Overview does
+    [TestMethod]
+    public void F1_OpensTheProject() => Probe.OnStaThread(() => {
+      Action<string> start = Dialogs.Start;
+      List<string> opened = new List<string>();
+      Dialogs.Start = opened.Add;
+      try {
+        Probe.WithWindow(form => {
+          Assert.IsTrue(Press(form, Keys.F1));
+          form.Open(Probe.Server("A"));
+          Assert.IsTrue(Press(form, Keys.F1));
+          form.OpenDatabases(Probe.Server("A"));
+          Assert.IsTrue(Press(form, Keys.F1));
+          Probe.Call(Probe.Field<OverviewPage>(form, "overview"), "OnGitHubClick", null, EventArgs.Empty);
+        });
+      }
+      finally {
+        Dialogs.Start = start;
+      }
+      Assert.AreEqual($"4 https://github.com/{UpdateCheck.Repository}", $"{opened.Count} {opened.Distinct().Single()}");
+    });
+
+    // From any tab; Ctrl+E is no key of the window any more
+    [TestMethod]
+    public void TheKeysOfConnecting_WorkEverywhere() => Probe.OnStaThread(() => Probe.WithWindow(form => {
+      foreach (Action show in new Action[] { () => form.Open(Probe.Server("A")), () => form.OpenDatabases(Probe.Server("A")), () => Press(form, Keys.Control | Keys.Q) }) {
+        show();
+        Answer<ConnectionBox>(_ => Assert.AreSame(Icons.Connect, _.IconOptions.SvgImage), () => Assert.IsTrue(Press(form, Keys.F2)), DialogResult.Cancel);
+        Answer<ConnectionBox>(_ => Assert.AreSame(Icons.DatabaseAudit, _.IconOptions.SvgImage), () => Assert.IsTrue(Press(form, Keys.F3)), DialogResult.Cancel);
+      }
+      Assert.IsFalse(Press(form, Keys.Control | Keys.E));
+      Assert.AreEqual(3, Strip(form).Pages.Count, "cancelled: no tab is opened");
+    }));
+
     [TestMethod]
     public void EveryTab_HasItsSettings() => Probe.OnStaThread(() => Probe.WithWindow(form => {
       Settings.Options = new Options { MaxDop = 1 };
@@ -584,7 +647,7 @@ namespace SQLIndexManager.AutoTests.UI {
     })));
 
     // Runs show, which opens a dialog, and answers it with OK
-    private static void Answer<T>(Action<T> fill, Action show) where T : Form {
+    private static void Answer<T>(Action<T> fill, Action show, DialogResult result = DialogResult.OK) where T : Form {
       bool answered = false;
       using (System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 20 }) {
         timer.Tick += (s, e) => {
@@ -592,7 +655,7 @@ namespace SQLIndexManager.AutoTests.UI {
           if (box == null || answered) return;
           answered = true;
           fill(box);
-          box.DialogResult = DialogResult.OK;
+          box.DialogResult = result;
         };
         timer.Start();
         show();

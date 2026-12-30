@@ -47,6 +47,12 @@ namespace SQLIndexManager {
       if (oldHost != null) {
         host.Databases = oldHost.Databases;
       }
+      if (oldHost?.SameAs(host) == true) {
+        host.ConnectedUtc = host.ConnectedUtc ?? oldHost.ConnectedUtc;
+        host.ExploredUtc = host.ExploredUtc ?? oldHost.ExploredUtc;
+        host.ConnectTimeout = host.ConnectTimeout ?? oldHost.ConnectTimeout;
+        host.CommandTimeout = host.CommandTimeout ?? oldHost.CommandTimeout;
+      }
 
       Hosts.RemoveAll(_ => _.SameAs(host) || !_.IsUserConnection && _.IsServer(host.Server));
       Hosts.Insert(0, host);

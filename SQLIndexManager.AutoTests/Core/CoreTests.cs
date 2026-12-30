@@ -38,6 +38,28 @@ namespace SQLIndexManager.AutoTests.Core {
       Assert.IsNull(new ServerInfo("S", "RTM", "", "", "16.0.1000", false, 0).ToLocal((DateTime?)null));
     }
 
+    // Without them it is still known when the statistics were updated
+    [TestMethod]
+    public void TheFullStatistics_AreReadOnlyWhereTheyCanBe() {
+      string Of(bool isFullStats) => QueryEngine.GetIndexesQuery(new Options(), Server, false, isFullStats);
+      Assert.AreEqual("True False", $"{Of(true).Contains("dm_db_stats_properties")} {Of(false).Contains("dm_db_stats_properties")}");
+      Assert.IsTrue(Of(false).Contains("STATS_DATE(") && Of(false).Contains("[no_recompute]"));
+    }
+
+    // Those chosen go by their ids, a thousand rows at once, in place of the names of the options
+    [TestMethod]
+    public void TheChosenIndexes_AreReadByTheirIds() {
+      Options options = new Options { IncludeObject = new List<string> { "T" } };
+      string Of(params IndexKey[] chosen) => QueryEngine.GetIndexesQuery(options, Server, false, true, chosen).Replace("\r\n", "\n");
+      string query = Of(new IndexKey { ObjectId = 5, IndexId = 0 }, new IndexKey { ObjectId = 7, IndexId = 2, PartitionNumber = 3 }, new IndexKey { ObjectId = 5, IndexId = 0 });
+      StringAssert.Contains(query, "VALUES (5, 0, NULL)\n       , (7, 2, 3)\n) t", "each once");
+      Assert.IsFalse(query.Contains("#IncludeList") || query.Contains("OBJECT_ID(N'T')"));
+      Assert.IsTrue(QueryEngine.GetIndexesQuery(options, Server, false, true).Contains("#IncludeList"));
+
+      query = Of(Enumerable.Range(1, 2500).Select(_ => new IndexKey { ObjectId = _, IndexId = 1 }).ToArray());
+      Assert.AreEqual("3 2500", $"{query.Split(new[] { "INSERT INTO #Chosen" }, StringSplitOptions.None).Length - 1} {query.Split(new[] { ", 1, NULL)" }, StringSplitOptions.None).Length - 1}");
+    }
+
     // Each condition counts only when it is switched on
     [TestMethod]
     public void GoodStatistics_AreLeftOut() {
@@ -253,7 +275,7 @@ namespace SQLIndexManager.AutoTests.Core {
       // json (null: the default file), parameters, what it says (null: whatever), what the job is given (null: there is none)
       (string Json, string Parameters, string Said, string Given)[] cases = {
         (null, "-Server S", "Databases are not told", null),
-        (null, $"{server} -Log '{System.IO.Path.Combine(files, "a.log")}'", "SqlException", Job.ToJson(host, Unattended())),
+        (null, $"{server} -Log '{System.IO.Path.Combine(files, "a.log")}'", "SqlException", Job.ToJson(host, new Options())),
         (Job.ToJson(other, options), "", "SqlException", Job.ToJson(other, options)), // The defaults of the parameters do not go before it
         (Job.ToJson(other, options), server + " -AuthType Windows -Encrypt:$false -ReadOnlyIntent", null, // A parameter does
           Job.ToJson(new Host { Server = address, Databases = { "a" }, TrustCertificate = false, MultiSubnet = true, ReadOnlyIntent = true }, options)),
@@ -289,13 +311,10 @@ namespace SQLIndexManager.AutoTests.Core {
       StringAssert.Contains(log[1], " - Failed: ", "why it has ended");
     }));
 
-    // As in the old console mode: what cannot be fixed is not looked for when nobody watches
-    private static Options Unattended() => new Options { IgnorePermissions = false, IgnoreReadOnlyFL = false };
-
-    // SQLIndexManager.Core.json has every setting, with the defaults of the application but for those of Unattended
+    // SQLIndexManager.Core.json has every setting, with the defaults of the application
     [TestMethod]
     public void TheSettingsOfTheScript_AreComplete() =>
-      Assert.AreEqual(Job.ToJson(Unattended()).Replace("\r", ""), string.Join("\n", DefaultSettings().Select(_ => System.Text.RegularExpressions.Regex.Replace(_, " *//.*", ""))).Trim());
+      Assert.AreEqual(Job.ToJson(new Options()).Replace("\r", ""), string.Join("\n", DefaultSettings().Select(_ => System.Text.RegularExpressions.Regex.Replace(_, " *//.*", ""))).Trim());
 
     [TestMethod]
     public void WhatIsDone_IsToldToWhoListens() {

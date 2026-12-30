@@ -1,12 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Text;
-using System.Globalization;
-using System.Linq;
-using System.Windows.Forms;
-using DevExpress.Skins;
+﻿using DevExpress.Skins;
 using DevExpress.Utils;
 using DevExpress.Utils.Drawing;
 using DevExpress.Utils.Menu;
@@ -19,6 +11,14 @@ using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraGrid.Views.Grid.ViewInfo;
 using SQLIndexManager.Properties;
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Globalization;
+using System.Linq;
+using System.Windows.Forms;
 
 namespace SQLIndexManager {
 
@@ -30,9 +30,9 @@ namespace SQLIndexManager {
     private readonly GridLayout _layout;
     private readonly IconEdits _iconEdits;
 
-    public event Action ConnectRequested, SettingsRequested;
-    public event Action<ServerView> ShowRequested;
-    public event Action<RecentHost> RecentRequested, RecentEditRequested, RecentRemoveRequested;
+    public event Action ConnectRequested, DatabasesRequested, SettingsRequested;
+    public event Action<Control> ShowRequested;
+    public event Action<RecentEntry> RecentRequested, RecentRemoveRequested;
     public event Action RecentClearRequested;
 
     public OverviewPage() {
@@ -40,6 +40,7 @@ namespace SQLIndexManager {
 
       _logo.Image = Resources.icon;
       _connectButton.ImageOptions.SvgImage = Icons.Connect;
+      _databasesButton.ImageOptions.SvgImage = Icons.DatabaseAudit;
       _settingsButton.ImageOptions.SvgImage = Icons.Settings;
       _recentClear.ImageOptions.SvgImage = Icons.Eraser;
       _gitHub.ImageOptions.SvgImage = Icons.GitHub;
@@ -76,24 +77,33 @@ namespace SQLIndexManager {
     // A row: what its tab tells at the moment
     private sealed class Row {
 
-      public readonly ServerView Tab;
-      public Row(ServerView tab) { Tab = tab; }
+      public readonly Control Page;
+      public readonly ServerView Tab; // Null: it is of databases
+      private readonly DatabasesView _databases;
 
-      public string Server => Tab.Host.Server;
-      public int? Percent => Tab.HasWork ? Tab.Progress.Percent : (int?)null;
-      public string Operation => Tab.Current?.NameIn(Tab.Host) ?? Tab.Caption;
-      public string TimeLeft => Tab.TimeLeft is TimeSpan left ? Format.Time(left) : null;
-      public long? CurrentSize => Tab.Current?.PagesCount;
-      public string SessionId => Tab.SessionId is short id ? Tab.OperationTime is TimeSpan time ? $"{id} - {time:hh\\:mm\\:ss}" : $"{id}" : null;
-      public string BlockedBy => Tab.Session is SessionState session && session.BlockedBy != null ? $"{session.BlockedBy} - {session.Waits:hh\\:mm\\:ss}" : null;
-      public string Blocks => Tab.Session is SessionState session && session.Blocks > 0 ? $"{session.Blocks} - {session.BlockedWaits:hh\\:mm\\:ss}" : null;
-      public string Databases => string.Join(", ", Tab.Host.Databases);
-      public string Indexes => Tab.Progress.IndexesText;
-      public long PagesCount => Tab.Progress.IndexesSize;
-      public long PagesCountBefore => Tab.Progress.SavedSpace;
-      public int Errors => Tab.Progress.Errors;
-      public string Elapsed => Tab.Progress.Duration.ElapsedMilliseconds == 0 ? null : Tab.Progress.Duration.Elapsed.ToString(@"hh\:mm\:ss\.f");
-      public string Version => Tab.Host.ServerInfo?.ToString();
+      public Row(Control page) {
+        Page = page;
+        Tab = page as ServerView;
+        _databases = page as DatabasesView;
+      }
+
+      private RecentHost Host => Tab?.Host ?? _databases.Host;
+
+      public string Server => Host.Server;
+      public int? Percent => Tab?.HasWork == true ? Tab.Progress.Percent : (int?)null;
+      public string Operation => Tab?.Current?.NameIn(Tab.Host) ?? Tab?.Caption;
+      public string TimeLeft => Tab?.TimeLeft is TimeSpan left ? Format.Time(left) : null;
+      public long? CurrentSize => Tab?.Current?.PagesCount;
+      public string SessionId => Tab?.SessionId is short id ? Tab.OperationTime is TimeSpan time ? $"{id} - {time:hh\\:mm\\:ss}" : $"{id}" : null;
+      public string BlockedBy => Tab?.Session is SessionState session && session.BlockedBy != null ? $"{session.BlockedBy} - {session.Waits:hh\\:mm\\:ss}" : null;
+      public string Blocks => Tab?.Session is SessionState session && session.Blocks > 0 ? $"{session.Blocks} - {session.BlockedWaits:hh\\:mm\\:ss}" : null;
+      public string Databases => Tab == null ? null : string.Join(", ", Tab.Host.Databases);
+      public string Indexes => Tab?.Progress.IndexesText;
+      public long? PagesCount => Tab?.Progress.IndexesSize;
+      public long? PagesCountBefore => Tab?.Progress.SavedSpace;
+      public int? Errors => Tab?.Progress.Errors;
+      public string Elapsed => Tab == null || Tab.Progress.Duration.ElapsedMilliseconds == 0 ? null : Tab.Progress.Duration.Elapsed.ToString(@"hh\:mm\:ss\.f");
+      public string Version => Host.ServerInfo?.ToString();
 
     }
 
@@ -101,28 +111,28 @@ namespace SQLIndexManager {
 
     // The open tabs in their order. Called again and again while something runs: the figures are read anew, the current
     // row stays its tab's
-    public void ShowTabs(IReadOnlyList<ServerView> tabs) {
-      if (tabs.SequenceEqual(_rows.Select(_ => _.Tab))) {
+    public void ShowTabs(IReadOnlyList<Control> tabs) {
+      if (tabs.SequenceEqual(_rows.Select(_ => _.Page))) {
         if (_rows.Count > 0) view.RefreshData();
         return;
       }
 
-      ServerView current = CurrentTab;
+      Control current = PageAt(view.FocusedRowHandle);
       _rows = tabs.Select(_ => new Row(_)).ToList();
       grid.DataSource = _rows;
 
-      int row = Enumerable.Range(0, view.DataRowCount).FirstOrDefault(_ => TabAt(_) == current);
+      int row = Enumerable.Range(0, view.DataRowCount).FirstOrDefault(_ => PageAt(_) == current);
       if (_rows.Count > 0) view.FocusedRowHandle = row;
       _recentList.Invalidate();
     }
 
     private ServerView TabAt(int rowHandle) => (view.GetRow(rowHandle) as Row)?.Tab;
 
-    private ServerView CurrentTab => TabAt(view.FocusedRowHandle);
+    private Control PageAt(int rowHandle) => (view.GetRow(rowHandle) as Row)?.Page;
 
     private void OnRowDoubleClick(object sender, EventArgs e) {
       GridHitInfo hit = view.CalcHitInfo(grid.PointToClient(MousePosition));
-      if (hit.InRowCell && hit.Column != Commands && TabAt(hit.RowHandle) is ServerView tab)
+      if (hit.InRowCell && hit.Column != Commands && PageAt(hit.RowHandle) is Control tab)
         ShowRequested?.Invoke(tab);
     }
 
@@ -150,14 +160,15 @@ namespace SQLIndexManager {
     }
 
     private void OnGridKeyDown(object sender, KeyEventArgs e) {
-      if (e.KeyCode != Keys.Enter || !(CurrentTab is ServerView tab)) return;
+      if (e.KeyCode != Keys.Enter || !(PageAt(view.FocusedRowHandle) is Control tab)) return;
 
       ShowRequested?.Invoke(tab);
       e.Handled = true;
     }
 
-    // The icon of the state, or of the operation while it fixes: that of the state is then drawn beside it (OnCustomDrawCell)
     private void OnRowCellEdit(object sender, CustomRowCellEditEventArgs e) {
+      if (e.Column == Server && PageAt(e.RowHandle) is Control page)
+        e.RepositoryItem = _iconEdits.Of(IconOf(page is DatabasesView));
       if (e.Column != Operation || !(TabAt(e.RowHandle) is ServerView tab)) return;
 
       SvgImage operation = tab.State == ServerViewState.Fixing ? tab.Current?.FixType.Icon() : null;
@@ -210,16 +221,18 @@ namespace SQLIndexManager {
       LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, HotkeyPrefix = HotkeyPrefix.None
     };
 
+    private const int RecentIndent = 24; // Of the texts, for the icon
+
     // The row under the pointer (-1: none), drawn highlighted: the list tracks it only while it has the focus
     private int _hotRecent = -1;
 
     // Newest first; an empty list says what will be listed
-    public void ShowRecent(IEnumerable<RecentHost> hosts) {
+    public void ShowRecent(IEnumerable<RecentEntry> entries) {
       _recentList.BeginUpdate();
       try {
         _recentList.Items.Clear();
-        foreach (RecentHost host in hosts)
-          _recentList.Items.Add(host);
+        foreach (RecentEntry entry in entries)
+          _recentList.Items.Add(entry);
       }
       finally {
         _recentList.EndUpdate();
@@ -239,11 +252,14 @@ namespace SQLIndexManager {
 
     private void OnStartPanelResize(object sender, EventArgs e) => LayoutRecentList();
 
-    private bool IsOpen(RecentHost host) => _rows.Any(_ => _.Tab.Host.SameAs(host));
+    // In a tab of its kind
+    private bool IsOpen(RecentEntry entry) => _rows.Any(_ => (entry.IsDatabases ? (_.Page as DatabasesView)?.Host : _.Tab?.Host)?.SameAs(entry.Host) == true);
 
-    private RecentHost RecentAt(Point point) {
+    private static SvgImage IconOf(bool isDatabases) => isDatabases ? Icons.DatabaseAudit : Icons.Connect;
+
+    private RecentEntry RecentAt(Point point) {
       int i = _recentList.IndexFromPoint(point);
-      return i < 0 ? null : (RecentHost)_recentList.Items[i];
+      return i < 0 ? null : (RecentEntry)_recentList.Items[i];
     }
 
     private void SetHotRecent(int index) {
@@ -257,31 +273,30 @@ namespace SQLIndexManager {
 
     // A left click connects, a right click shows the menu
     private void OnRecentMouseClick(object sender, MouseEventArgs e) {
-      RecentHost host = RecentAt(e.Location);
-      if (host == null) return;
+      RecentEntry entry = RecentAt(e.Location);
+      if (entry == null) return;
 
       if (e.Button == MouseButtons.Left)
-        RecentRequested?.Invoke(host);
+        RecentRequested?.Invoke(entry);
       else if (e.Button == MouseButtons.Right)
-        MenuManagerHelper.ShowMenu(RecentMenu(host), _recentList.LookAndFeel, null, _recentList, e.Location);
+        MenuManagerHelper.ShowMenu(RecentMenu(entry), _recentList.LookAndFeel, null, _recentList, e.Location);
     }
 
-    private DXPopupMenu RecentMenu(RecentHost host) {
+    private DXPopupMenu RecentMenu(RecentEntry entry) {
       DXPopupMenu menu = new DXPopupMenu();
-      menu.Items.Add(IsOpen(host) ? "Show" : "Connect", Icons.Connect, () => RecentRequested?.Invoke(host));
-      menu.Items.Add("Connect with changes...", null, () => RecentEditRequested?.Invoke(host));
-      menu.Items.Add("Remove from list", Icons.Close, () => RecentRemoveRequested?.Invoke(host), true);
+      menu.Items.Add(IsOpen(entry) ? "Show" : "Connect", IconOf(entry.IsDatabases), () => RecentRequested?.Invoke(entry));
+      menu.Items.Add("Remove from list", Icons.Close, () => RecentRemoveRequested?.Invoke(entry), true);
       return menu;
     }
 
     // Enter connects to the current row's server, Delete removes it
     private void OnRecentKeyDown(object sender, KeyEventArgs e) {
-      if (!(_recentList.SelectedItem is RecentHost host)) return;
+      if (!(_recentList.SelectedItem is RecentEntry entry)) return;
 
       if (e.KeyCode == Keys.Enter)
-        RecentRequested?.Invoke(host);
+        RecentRequested?.Invoke(entry);
       else if (e.KeyCode == Keys.Delete)
-        RecentRemoveRequested?.Invoke(host);
+        RecentRemoveRequested?.Invoke(entry);
       else
         return;
       e.Handled = true;
@@ -290,22 +305,24 @@ namespace SQLIndexManager {
     private void OnRecentClearClick(object sender, EventArgs e) => RecentClearRequested?.Invoke();
 
     private void OnRecentTip(object sender, ToolTipControllerGetActiveObjectInfoEventArgs e) {
-      if (e.SelectedControl != _recentList || !(RecentAt(e.ControlMousePosition) is RecentHost host)) return;
+      if (e.SelectedControl != _recentList || !(RecentAt(e.ControlMousePosition) is RecentEntry entry)) return;
 
-      string text = host.Caption;
-      if (host.ConnectedUtc is DateTime connected)
+      RecentHost host = entry.Host;
+      string text = $"{host.Caption}\n{(entry.IsDatabases ? "All the databases" : "Maintenance of indexes")}";
+      if (entry.AtUtc is DateTime connected)
         text += $"\nConnected {connected.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)}";
-      if (host.Databases.Count > 0)
+      if (host.Databases.Count > 0 && !entry.IsDatabases)
         text += $"\nDatabases: {string.Join(", ", host.Databases.Take(10))}{(host.Databases.Count > 10 ? "..." : "")}";
-      if (IsOpen(host))
+      if (IsOpen(entry))
         text += "\nOpen in a tab";
-      e.Info = new ToolTipControlInfo(host, text);
+      e.Info = new ToolTipControlInfo(entry, text);
     }
 
-    // The server (a grey dot on its right when open in a tab), under it who signs in and when it was connected to last
+    // What it was opened for by the icon, the server (a grey dot on its right when open in a tab), under it who signs in and when it was connected to last
     private void OnRecentDrawItem(object sender, ListBoxDrawItemEventArgs e) {
-      if (!(e.Item is RecentHost host)) return;
+      if (!(e.Item is RecentEntry entry)) return;
 
+      RecentHost host = entry.Host;
       Rectangle b = e.Bounds;
       e.Cache.FillRectangle(_recentList.Appearance.BackColor, b);
       if (e.Index == _hotRecent || ((e.State & DrawItemState.Selected) != 0 && _recentList.Focused)) {
@@ -313,12 +330,13 @@ namespace SQLIndexManager {
         ObjectPainter.DrawObject(e.Cache, SkinElementPainter.Default, button);
       }
 
-      string detail = host.ConnectedUtc is DateTime connected ? $"{Format.When(connected.ToLocalTime(), DateTime.Now)}, {host.Who}" : host.Who;
-      Rectangle name = new Rectangle(b.X + 6, b.Y + 3, b.Width - 24, 19);
+      string detail = entry.AtUtc is DateTime connected ? $"{Format.When(connected.ToLocalTime(), DateTime.Now)}, {host.Who}" : host.Who;
+      Rectangle name = new Rectangle(b.X + 6 + RecentIndent, b.Y + 3, b.Width - 24 - RecentIndent, 19);
+      e.Cache.DrawSvgImage(IconOf(entry.IsDatabases), new Rectangle(b.X + 6, b.Y + (b.Height - 16) / 2, 16, 16), SvgPaletteHelper.GetSvgPalette(_recentList.LookAndFeel, ObjectState.Normal));
       e.Cache.DrawString(host.Server, RecentNameFont, e.Cache.GetSolidBrush(RecentName), name, RecentFormat);
-      e.Cache.DrawString(detail, RecentDetailFont, e.Cache.GetSolidBrush(RecentDetail), new Rectangle(b.X + 6, b.Y + 21, b.Width - 10, 16), RecentFormat);
+      e.Cache.DrawString(detail, RecentDetailFont, e.Cache.GetSolidBrush(RecentDetail), new Rectangle(b.X + 6 + RecentIndent, b.Y + 21, b.Width - 10 - RecentIndent, 16), RecentFormat);
 
-      if (IsOpen(host)) {
+      if (IsOpen(entry)) {
         Graphics g = e.Cache.Graphics;
         SmoothingMode smoothing = g.SmoothingMode;
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -333,8 +351,12 @@ namespace SQLIndexManager {
     #region Start panel
 
     private void OnConnectClick(object sender, EventArgs e) => ConnectRequested?.Invoke();
+    private void OnDatabasesClick(object sender, EventArgs e) => DatabasesRequested?.Invoke();
     private void OnSettingsClick(object sender, EventArgs e) => SettingsRequested?.Invoke();
-    private void OnGitHubClick(object sender, EventArgs e) => Dialogs.OpenLink(this, GitHubUrl);
+
+    public void OpenProject() => Dialogs.OpenLink(this, GitHubUrl);
+
+    private void OnGitHubClick(object sender, EventArgs e) => OpenProject();
     private void OnLinkedInClick(object sender, EventArgs e) => Dialogs.OpenLink(this, LinkedInUrl);
     private void OnVersionClick(object sender, EventArgs e) => Dialogs.OpenLink(this, GitHubUrl + "/releases");
 

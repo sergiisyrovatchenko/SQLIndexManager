@@ -18,7 +18,6 @@ namespace SQLIndexManager {
 
     private static SqlParameter ScanMode => new SqlParameter("@ScanMode", SqlDbType.NVarChar, 100) { Value = Options.Current.ScanMode };
 
-    // Which indexes are looked for: the least fragmentation and the sizes, in pages
     private static SqlParameter[] ScanLimits => new[] {
       Parameter("@Fragmentation", SqlDbType.Float,  Options.Current.ScanThreshold),
       Parameter("@MinIndexSize",  SqlDbType.BigInt, Options.Current.MinIndexSize.PageSize()),
@@ -137,13 +136,13 @@ namespace SQLIndexManager {
 
     #region Indexes
 
-    // The indexes of a database, the small ones with their fragmentation, and those it misses
-    public static List<Index> GetIndexes(SqlConnection connection, ServerInfo serverInfo) {
+    // The indexes of a database, the small ones with their fragmentation, and those it misses. chosen: these alone; null: all
+    public static List<Index> GetIndexes(SqlConnection connection, ServerInfo serverInfo, IReadOnlyCollection<IndexKey> chosen = null) {
       bool isAzureMaster = serverInfo.IsAzure && connection.Database == "master";
       List<Index> indexes = new List<Index>();
       Dictionary<string, string> texts = new Dictionary<string, string>();
 
-      string query = GetIndexesQuery(Options.Current, serverInfo, isAzureMaster);
+      string query = GetIndexesQuery(Options.Current, serverInfo, isAzureMaster, HasFullStats(connection, serverInfo), chosen);
       if (query != null) {
         SqlParameter preDescribeSize = Parameter("@PreDescribeSize", SqlDbType.BigInt, Options.Current.PreDescribeSize.PageSize());
         indexes.AddRange(Rows(connection, query, ScanLimits.Concat(new[] { preDescribeSize, ScanMode }).ToArray())
@@ -156,8 +155,16 @@ namespace SQLIndexManager {
       return indexes;
     }
 
+    // A database at the level of SQL Server 2000 does not let a function be applied to every row. Only SQL Server 2008 may have one
+    private static bool HasFullStats(SqlConnection connection, ServerInfo serverInfo) {
+      if (!serverInfo.IsFullStats || serverInfo.MajorVersion != ServerVersion.Sql2008) return serverInfo.IsFullStats;
+
+      using (SqlCommand cmd = CreateCommand(Query.CompatibilityLevel, connection))
+        return (byte)cmd.ExecuteScalar() > 80;
+    }
+
     // The query of the options; null when they want no type of index this server has
-    internal static string GetIndexesQuery(Options o, ServerInfo serverInfo, bool isAzureMaster) {
+    internal static string GetIndexesQuery(Options o, ServerInfo serverInfo, bool isAzureMaster, bool isFullStats, IReadOnlyCollection<IndexKey> chosen = null) {
       List<int> types = new List<int>();
       if (o.ScanHeap) types.Add((int)IndexType.HEAP);
       if (o.ScanClusteredIndex) types.Add((int)IndexType.CLUSTERED);
@@ -180,7 +187,9 @@ namespace SQLIndexManager {
       string includeObjects = o.IncludeObject.Count > 0 ? $"AND ( 1 = 0 {AnyObject(o.IncludeObject)})" : string.Empty;
 
       int filterRows = o.ShowOnlyMore1000Rows ? 1000 : 0;
-      string include = includeSchemas.Length == 0 && includeObjects.Length == 0
+      string include = chosen != null
+                         ? string.Format(Query.ChosenList, IndexKey.ToInserts(chosen))
+                         : includeSchemas.Length == 0 && includeObjects.Length == 0
                          ? string.Format(Query.IncludeListEmpty, filterRows)
                          : string.Format(Query.IncludeList, filterRows, includeSchemas, includeObjects);
 
@@ -194,7 +203,7 @@ namespace SQLIndexManager {
                            o.IgnorePermissions ? "" : "AND PERMISSIONS(i.[object_id]) & 2 = 2 ",
                            include,
                            o.IgnoreHeapWithCompression ? "AND (i.[type] != 0 OR (i.[type] = 0 AND p.DataCompression = 0)) " : "",
-                           serverInfo.IsFullStats ? Query.StatsFull : Query.StatsLite);
+                           isFullStats ? Query.StatsFull : Query.StatsLite);
     }
 
     private static string AnySchema(List<string> schemas) => string.Concat(schemas.Select(_ => $"OR [schema_id] = SCHEMA_ID(N'{_}') "));

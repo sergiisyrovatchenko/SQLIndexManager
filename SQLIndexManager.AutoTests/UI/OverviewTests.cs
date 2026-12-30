@@ -123,7 +123,7 @@ namespace SQLIndexManager.AutoTests.UI {
       Settings.Hosts.AddRange(new[] { Probe.Server("A"), Probe.Server("B"), new RecentHost { Server = "LOCAL" } });
       Probe.WithWindow(form => {
         ListBoxControl list = Probe.Field<ListBoxControl>(Page(form), "_recentList");
-        string Listed() => string.Join("|", list.Items.Cast<RecentHost>().Select(_ => _.Server));
+        string Listed() => string.Join("|", list.Items.Cast<RecentEntry>().Select(_ => _.Host.Server + (_.IsDatabases ? "*" : null)));
         Assert.AreEqual("A|B", Listed(), "without the instances never connected to");
 
         ServerView open = form.Open(Probe.Server("A"));
@@ -143,7 +143,40 @@ namespace SQLIndexManager.AutoTests.UI {
       });
     });
 
-    // Two buttons there, with their keys; the settings and the log of the window work on the Overview too
+    // A server opened for both has two lines, each with its own time and icon; one is removed without the other
+    [TestMethod]
+    public void TheRecentConnections_AreOfBothKinds() => Probe.OnStaThread(() => {
+      DateTime day = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+      RecentHost both = Probe.Server("A"), looked = Probe.Server("B"), old = Probe.Server("C");
+      (both.ConnectedUtc, both.ExploredUtc, looked.ExploredUtc) = (day, day.AddDays(2), day.AddDays(1));
+      UserSettings settings = new UserSettings();
+      HostStore.Save(settings, new[] { both, looked, old });
+      Assert.AreEqual("A 1 3|B  2|C  ", string.Join("|", HostStore.Load(settings).Select(_ => $"{_.Server} {_.ConnectedUtc?.Day} {_.ExploredUtc?.Day}")), "kept");
+
+      Settings.Hosts.AddRange(new[] { both, looked, old });
+      Probe.WithWindow(form => {
+        ListBoxControl list = Probe.Field<ListBoxControl>(Page(form), "_recentList");
+        string Listed() => string.Join("|", list.Items.Cast<RecentEntry>().Select(_ => _.Host.Server + (_.IsDatabases ? "*" : null)));
+        Assert.AreEqual("A*|B*|A|C", Listed(), "the newest first");
+
+        DatabasesView databases = form.OpenDatabases(both);
+        Probe.Call(form, "OpenRecent", list.Items[0]);
+        Assert.AreSame(databases, Strip(form).SelectedPage.Tag, "one that is open is shown");
+        Strip(form).SelectedPage = Strip(form).Pages[0];
+        Assert.AreEqual("True False", $"{Probe.Call(Page(form), "IsOpen", list.Items[0])} {Probe.Call(Page(form), "IsOpen", list.Items[2])}", "of its kind");
+
+        Probe.Call(form, "ForgetRecent", list.Items[0]);
+        Assert.AreEqual("B*|A|C", Listed());
+        Probe.Call(form, "ForgetRecent", list.Items[0]);
+        Assert.AreEqual("A|C", Listed());
+        Assert.AreEqual("A|C", string.Join("|", Settings.Hosts.Select(_ => _.Server)), "the other server is gone with its last line");
+
+        Settings.AddRecentHost(new RecentHost { Server = "a", IsUserConnection = true, ExploredUtc = day.AddDays(5) });
+        Assert.AreEqual(day, Settings.Hosts[0].ConnectedUtc, "connected to again, the other line stays");
+      });
+    });
+
+    // Three buttons there, with their keys; the settings and the log of the window work on the Overview too
     [TestMethod]
     public void TheStartPanel_ConnectsAndOpensTheSettings() => Probe.OnStaThread(() => Probe.WithWindow(form => {
       GridView view = Probe.Field<GridView>(Page(form), "view");
@@ -153,7 +186,7 @@ namespace SQLIndexManager.AutoTests.UI {
       string status = string.Join("|", Probe.Field<Bar>(form, "statusBar").ItemLinks.Cast<BarItemLink>().Select(_ => _.Item.Name));
       StringAssert.Contains(status, "buttonAutoScroll|buttonLog|labelInfo", "the log's icon is by its last message");
       Assert.AreEqual("Index Manager|for SQL Server", $"{Probe.Field<LabelControl>(Page(form), "_logoTitle").Text}|{Probe.Field<LabelControl>(Page(form), "_logoSubtitle").Text}");
-      Assert.AreEqual("Connect to server... Ctrl+E|Settings... F12", string.Join("|", Probe.AllControls(Page(form)).OfType<SimpleButton>().OrderBy(_ => _.Top).Select(_ => $"{_.Text} {_.Tag}")));
+      Assert.AreEqual("Connect to server... F2|Explore databases... F3|Settings... F12", string.Join("|", Probe.AllControls(Page(form)).OfType<SimpleButton>().OrderBy(_ => _.Top).Select(_ => $"{_.Text} {_.Tag}")));
       SimpleButton settings = Probe.Field<SimpleButton>(Page(form), "_settingsButton");
       Assert.AreSame(Probe.Field<BarItem>(form, "buttonOptions").ImageOptions.SvgImage, settings.ImageOptions.SvgImage, "the same gear");
       Assert.IsTrue(Probe.Field<BarItem>(form, "buttonOptions").Enabled && Probe.Field<BarItem>(form, "buttonLog").Enabled);

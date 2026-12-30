@@ -16,6 +16,7 @@ namespace SQLIndexManager {
     public static readonly SvgImage CompactPlan = Svg(nameof(CompactPlan));
     public static readonly SvgImage Connect = Svg(nameof(Connect));
     public static readonly SvgImage Copy = Svg(nameof(Copy));
+    public static readonly SvgImage DatabaseAudit = Svg(nameof(DatabaseAudit));
     public static readonly SvgImage DatabaseGroup = Svg(nameof(DatabaseGroup));
     public static readonly SvgImage Duration = Svg(nameof(Duration));
     public static readonly SvgImage Eraser = Svg(nameof(Eraser));
@@ -24,6 +25,7 @@ namespace SQLIndexManager {
     public static readonly SvgImage FlagGreen = Svg(nameof(FlagGreen));
     public static readonly SvgImage FlagRed = Svg(nameof(FlagRed));
     public static readonly SvgImage FlagYellow = Svg(nameof(FlagYellow));
+    public static readonly SvgImage Flame = Svg(nameof(Flame));
     public static readonly SvgImage GitHub = Svg(nameof(GitHub));
     public static readonly SvgImage GoToBottom = Svg(nameof(GoToBottom));
     public static readonly SvgImage HideColumn = Svg(nameof(HideColumn));
@@ -49,7 +51,10 @@ namespace SQLIndexManager {
     public static readonly SvgImage StepForward = Svg(nameof(StepForward));
     public static readonly SvgImage StopOutline = Svg(nameof(StopOutline));
     public static readonly SvgImage Swap = Svg(nameof(Swap));
+    public static readonly SvgImage Table = Svg(nameof(Table));
     public static readonly SvgImage TextBlock = Svg(nameof(TextBlock));
+    public static readonly SvgImage ThreeColumns = Svg(nameof(ThreeColumns));
+    public static readonly SvgImage ThreeRows = Svg(nameof(ThreeRows));
     public static readonly SvgImage UpdateAvailable = Svg(nameof(UpdateAvailable));
     public static readonly SvgImage Version = Svg(nameof(Version));
 

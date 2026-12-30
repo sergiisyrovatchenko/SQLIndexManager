@@ -1,22 +1,22 @@
-﻿using System;
+﻿using DevExpress.Utils;
+using DevExpress.Utils.Menu;
+using DevExpress.Utils.Svg;
+using DevExpress.XtraBars;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.Utils;
-using DevExpress.Utils.Menu;
-using DevExpress.Utils.Svg;
-using DevExpress.XtraBars;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Views.Grid;
 
 namespace SQLIndexManager {
 
-  // The main window, as in Execution Plan Viewer: the Overview, a tab per connection (ServerView), the status bar; in the title
-  // row the buttons and the search of the tab shown. A tab that works is closed only after a yes, which stops its work
-  public sealed partial class MainBox : TabForm {
+    // The main window, as in Execution Plan Viewer: the Overview, a tab per connection (ServerView), the status bar; in the title
+    // row the buttons and the search of the tab shown. A tab that works is closed only after a yes, which stops its work
+    public sealed partial class MainBox : TabForm {
 
     // Asks a question with two answers; true: the first. The tests answer it themselves
     internal Func<string, string, string, bool> Ask;
@@ -24,16 +24,18 @@ namespace SQLIndexManager {
     public MainBox() {
       InitializeComponent();
       SetIcons();
+      foreach (BarItem item in barManager.Items.Cast<BarItem>().Where(_ => _.Hint.Length > 0))
+        SetTip(item, item.Hint);
 
       Ask = (text, yes, no) => Dialogs.Ask(this, text, yes, no);
       Output.Add($"Log folder: {AppInfo.DataFolder}");
 
       overview.ConnectRequested += () => Connect();
+      overview.DatabasesRequested += ConnectToDatabases;
       overview.SettingsRequested += EditSettings;
       overview.ShowRequested += ShowTab;
       overview.RecentRequested += OpenRecent;
-      overview.RecentEditRequested += _ => Connect(_);
-      overview.RecentRemoveRequested += host => ForgetRecent(_ => _ == host);
+      overview.RecentRemoveRequested += ForgetRecent;
       overview.RecentClearRequested += ClearRecent;
       ShowRecent();
       RefreshAll();
@@ -48,6 +50,7 @@ namespace SQLIndexManager {
       buttonDatabases.ImageOptions.SvgImage = Icons.DatabaseGroup;
       buttonRefreshIndex.ImageOptions.SvgImage = Icons.Refresh;
       buttonFix.ImageOptions.SvgImage = Icons.RunOutline;
+      buttonRun.ImageOptions.SvgImage = Icons.RunOutline;
       buttonCopyFix.ImageOptions.SvgImage = Icons.Script;
       buttonSaveFix.ImageOptions.SvgImage = Icons.Save;
       buttonAutoScroll.ImageOptions.SvgImage = Icons.GoToBottom;
@@ -88,7 +91,7 @@ namespace SQLIndexManager {
       if (release == null || IsDisposed) return;
 
       buttonUpdate.Caption = $"Version {release.Version.ToString(3)} is available";
-      buttonUpdate.Hint = release.Url;
+      SetTip(buttonUpdate, release.Url);
       buttonUpdate.Tag = release.Url;
       buttonUpdate.Visibility = BarItemVisibility.Always;
     }
@@ -122,17 +125,25 @@ namespace SQLIndexManager {
       timer.Stop();
       WindowPlace.Save(this);
       overview.FlushLayout();
-      foreach (ServerView view in Views.ToList())
+      foreach (Control view in Pages.Select(_ => _.Tag).OfType<Control>().ToList())
         view.Dispose();
       Settings.Save();
     }
 
-    // Ctrl+E: connect. F4, F5: the databases and the scan of the tab shown. F12: settings. Ctrl+F: the search
+    // F1: the project on GitHub. F2: connect. F3: all the databases of a server. F4, F5: the databases and the scan of the tab shown. F12: settings. Ctrl+F: the search
     // box. Ctrl+Q: the Overview. Ctrl+W closes the tab, Ctrl+Space or Ctrl+Tab goes to the next one, with Shift to the previous
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData) {
       switch (keyData) {
-        case Keys.Control | Keys.E:
+        case Keys.F1:
+          overview.OpenProject();
+          return true;
+
+        case Keys.F2:
           Connect();
+          return true;
+
+        case Keys.F3:
+          ConnectToDatabases();
           return true;
 
         case Keys.F4:
@@ -140,7 +151,7 @@ namespace SQLIndexManager {
           return true;
 
         case Keys.F5:
-          Active?.Scan();
+          RefreshActive();
           return true;
 
         case Keys.F12:
@@ -183,20 +194,50 @@ namespace SQLIndexManager {
 
     // Of the tab shown
     private void ButtonDatabasesClick(object sender, ItemClickEventArgs e) => Active?.SelectDatabases();
-    private void ButtonRefreshIndexClick(object sender, ItemClickEventArgs e) => Active?.Scan();
-    // Fix, or Stop while the tab works. The second click of a double one is not for what the button has just turned into
-    private void ButtonFixClick(object sender, ItemClickEventArgs e) {
-      ServerView view = Active;
-      if (view == null || _turned?.ElapsedMilliseconds < SystemInformation.DoubleClickTime) return;
 
-      if (view.IsWorking)
-        _ = view.Stop();
+    // Refresh, or Stop while the tab works. The second click of a double one is not for what the button has just turned into
+    private void ButtonRefreshIndexClick(object sender, ItemClickEventArgs e) {
+      if (_turned?.ElapsedMilliseconds < SystemInformation.DoubleClickTime) return;
+
+      if (ActiveDatabases?.IsReading == true)
+        ActiveDatabases.Stop();
+      else if (Active?.IsWorking == true)
+        _ = Active.Stop();
       else
-        view.Fix();
+        RefreshActive();
+    }
+
+    private void RefreshActive() {
+      Active?.Scan();
+      ActiveDatabases?.Reload();
+    }
+
+    // Fixes the indexes chosen; on a tab of databases goes to them first
+    private void ButtonRunClick(object sender, ItemClickEventArgs e) {
+      if (ActiveDatabases is DatabasesView databases)
+        Maintain(databases);
+      else
+        Active?.Fix();
+    }
+
+    // What is chosen there in a new tab of indexes, read but not fixed yet
+    private void Maintain(DatabasesView databases) {
+      List<ChosenIndex> chosen = databases.Chosen.ToList();
+      if (chosen.Count == 0) return;
+
+      RecentHost host = databases.Host.Clone();
+      host.Databases = chosen.Select(_ => _.Database).Distinct().ToList();
+      Open(host).Scan(chosen);
     }
 
     // The scripts are of the indexes chosen: there are none while the tab works
-    private void OnPopupFixOpening(object sender, CancelEventArgs e) => e.Cancel = Active?.HasScript != true;
+    private void OnPopupFixOpening(object sender, CancelEventArgs e) {
+      e.Cancel = !CanRun;
+      buttonRun.Caption = ActiveDatabases != null ? "Prepare maintenance" : Active?.IsPaused == true ? "Continue maintenance" : "Run maintenance";
+      buttonCopyFix.Enabled = buttonSaveFix.Enabled = Active?.HasScript == true;
+    }
+
+    private bool CanRun => Active != null ? !Active.IsWorking && Active.CanFix : ActiveDatabases?.IsReading == false && ActiveDatabases.Chosen.Count > 0;
 
     private void ButtonCopyFixClick(object sender, ItemClickEventArgs e) => Active?.CopyFixScript();
     private void ButtonSaveFixClick(object sender, ItemClickEventArgs e) => Active?.SaveFixScript();
@@ -222,46 +263,63 @@ namespace SQLIndexManager {
       }
     }
 
-    // The connection dialog; the connection made opens in a tab of its own, which asks for the databases
-    // host: what the dialog starts with. connect: it connects at once
+    // The connection made opens in a tab of its own, which asks for the databases
     private void Connect(RecentHost host = null, bool connect = false) {
-      using (ConnectionBox form = new ConnectionBox(host, connect)) {
+      RecentHost last = Settings.Hosts.FirstOrDefault();
+      host = AskForHost(host, connect);
+      if (host != null)
+        Open(host).SelectDatabases(last == null || !last.IsServer(host.Server));
+    }
+
+    // The same dialog, then all the databases of the server in a tab
+    private void ConnectToDatabases() => ConnectToDatabases(null, false);
+
+    private void ConnectToDatabases(RecentHost host, bool connect) {
+      if (AskForHost(host, connect, true) is RecentHost connected)
+        OpenDatabases(connected).Reload();
+    }
+
+    private RecentHost AskForHost(RecentHost host = null, bool connect = false, bool isDatabases = false) {
+      using (ConnectionBox form = new ConnectionBox(host, connect, isDatabases)) {
         DialogResult result = form.ShowDialog(this);
         ShowRecent(); // The dialog can forget some
-        if (result != DialogResult.OK) return;
+        if (result != DialogResult.OK) return null;
 
         host = form.Host;
       }
 
-      RecentHost last = Settings.Hosts.FirstOrDefault();
-      bool isConnectionChanged = last == null || !last.IsServer(host.Server);
-
       Settings.AddRecentHost(host);
       Settings.Save();
       ShowRecent();
-
-      Open(host).SelectDatabases(isConnectionChanged);
+      return host;
     }
 
     // A recent connection: its tab when there is one, else connected to
-    private void OpenRecent(RecentHost host) {
-      ServerView open = Views.FirstOrDefault(_ => _.Host.SameAs(host));
+    private void OpenRecent(RecentEntry entry) {
+      Control open = entry.IsDatabases ? Listed.OfType<DatabasesView>().FirstOrDefault(_ => _.Host.SameAs(entry.Host)) : (Control)Views.FirstOrDefault(_ => _.Host.SameAs(entry.Host));
       if (open != null)
         ShowTab(open);
+      else if (entry.IsDatabases)
+        ConnectToDatabases(entry.Host, true);
       else
-        Connect(host, true);
+        Connect(entry.Host, true);
     }
 
-    private void ShowRecent() => overview.ShowRecent(Settings.Hosts.Where(_ => _.IsUserConnection));
+    private void ShowRecent() => overview.ShowRecent(RecentEntry.Of(Settings.Hosts.Where(_ => _.IsUserConnection)));
 
-    private void ForgetRecent(Predicate<RecentHost> match) {
-      Settings.ForgetHosts(match);
+    private void ForgetRecent(RecentEntry entry) {
+      if (entry.Remove())
+        Settings.Save();
+      else
+        Settings.ForgetHosts(_ => _ == entry.Host);
       ShowRecent();
     }
 
     private void ClearRecent() {
-      if (Ask(Dialogs.ForgetHosts, "Remove", "Cancel"))
-        ForgetRecent(_ => true);
+      if (!Ask(Dialogs.ForgetHosts, "Remove", "Cancel")) return;
+
+      Settings.ForgetHosts(_ => true);
+      ShowRecent();
     }
 
     #endregion
@@ -270,43 +328,67 @@ namespace SQLIndexManager {
 
     private IEnumerable<TabFormPage> Pages => tabs.Pages.Cast<TabFormPage>();
 
-    // The tabs of the connections, in the strip's order
-    private IEnumerable<TabFormPage> ServerPages => Pages.Where(_ => _.Tag is ServerView);
+    // Those that can be closed, in the strip's order
+    private IEnumerable<TabFormPage> OpenPages => Pages.Where(_ => _ != pageOverview);
 
+    // All that the Overview lists: the tabs of indexes and of databases, in the strip's order
+    private List<Control> Listed => Pages.Select(_ => _.Tag).Where(_ => _ is ServerView || _ is DatabasesView).Cast<Control>().ToList();
+
+    // Those of indexes
     private IEnumerable<ServerView> Views => Pages.Select(_ => _.Tag).OfType<ServerView>();
 
     private ServerView Active => tabs.SelectedPage?.Tag as ServerView;
+    private DatabasesView ActiveDatabases => tabs.SelectedPage?.Tag as DatabasesView;
 
     private TabFormPage PageOf(ServerView view) => Pages.FirstOrDefault(_ => _.Tag == view);
 
     internal ServerView Open(RecentHost host) {
       ServerView view = new ServerView(host) { Dock = DockStyle.Fill };
-      TabFormContentContainer container = new TabFormContentContainer { Dock = DockStyle.Fill };
-      container.Controls.Add(view);
-
-      TabFormPage page = new TabFormPage { Text = TitleOf(host), Tag = view, ContentContainer = container };
-      page.SuperTip = new SuperToolTip();
-      page.SuperTip.Items.Add($"{host.Caption}\n{host.ServerInfo}");
       view.StateChanged += OnViewStateChanged;
       view.FixBegins += ClearSearch;
-
-      tabs.Pages.Add(page);
-      tabs.SelectedPage = page;
-      ShowState(page, view);
-      RefreshAll();
+      AddTab(view, host, host.Server, view.StateIcon ?? Icons.Connect);
       return view;
     }
 
-    // The server; the second tab of the same one "SERVER (2)"
-    private string TitleOf(RecentHost host) {
-      string title = host.Server;
-      for (int i = 2; Pages.Any(_ => _.Text == title); i++)
-        title = $"{host.Server} ({i})";
-      return title;
+    // One per server, by its own name: asked for again, the open one is shown
+    internal DatabasesView OpenDatabases(RecentHost host) {
+      TabFormPage open = Pages.FirstOrDefault(_ => _.Tag is DatabasesView databases && string.Equals(databases.Host.RealName, host.RealName, StringComparison.OrdinalIgnoreCase));
+      if (open != null) {
+        tabs.SelectedPage = open;
+        return (DatabasesView)open.Tag;
+      }
+
+      DatabasesView view = new DatabasesView(host) { Dock = DockStyle.Fill };
+      view.StateChanged += _ => RefreshAll();
+      AddTab(view, host, host.Server, Icons.DatabaseAudit);
+      return view;
     }
 
-    private void ShowTab(ServerView view) {
-      TabFormPage page = PageOf(view);
+    // Shown at once
+    private void AddTab(Control view, RecentHost host, string title, SvgImage icon) {
+      TabFormContentContainer container = new TabFormContentContainer { Dock = DockStyle.Fill };
+      container.Controls.Add(view);
+
+      TabFormPage page = new TabFormPage { Text = Untaken(title, view), Tag = view, ContentContainer = container };
+      page.ImageOptions.SvgImage = icon;
+      page.SuperTip = new SuperToolTip();
+      page.SuperTip.Items.Add($"{host.Caption}\n{host.ServerInfo}");
+
+      tabs.Pages.Add(page);
+      tabs.SelectedPage = page;
+      RefreshAll();
+    }
+
+    // The second tab of the same server is "SERVER (2)". The one with its databases is told apart by the icon
+    private string Untaken(string title, Control view) {
+      string untaken = title;
+      for (int i = 2; Pages.Any(_ => _.Text == untaken && _.Tag?.GetType() == view.GetType()); i++)
+        untaken = $"{title} ({i})";
+      return untaken;
+    }
+
+    private void ShowTab(Control view) {
+      TabFormPage page = Pages.FirstOrDefault(_ => _.Tag == view);
       if (page != null)
         tabs.SelectedPage = page;
     }
@@ -352,12 +434,14 @@ namespace SQLIndexManager {
 
     // The menu of a tab on the strip
     private void AddTabItems(DXPopupMenu menu, TabFormPage page) {
-      List<TabFormPage> pages = ServerPages.ToList();
+      List<TabFormPage> pages = OpenPages.ToList();
       int at = pages.IndexOf(page);
       if (at < 0) return;
 
-      foreach ((string name, SvgImage icon, Action run) in ((ServerView)page.Tag).Commands)
-        menu.Items.Add(name, icon, run);
+      if (page.Tag is ServerView view) {
+        foreach ((string name, SvgImage icon, Action run) in view.Commands)
+          menu.Items.Add(name, icon, run);
+      }
 
       Add("Close", Icons.Close, new[] { page }, menu.Items.Count > 0).Shortcut = Shortcut.CtrlW;
       Add("Close Other Tabs", null, pages.Where(_ => _ != page));
@@ -386,10 +470,8 @@ namespace SQLIndexManager {
     // Stopped, each closes when its work has ended; told to go on, they stay
     private async void CloseTabs(params TabFormPage[] pages) {
       List<TabFormPage> working = new List<TabFormPage>();
-      foreach (TabFormPage page in pages.Where(_ => _ != null && tabs.Pages.Contains(_))) {
-        if (!(page.Tag is ServerView view)) continue;
-
-        if (view.HasWork)
+      foreach (TabFormPage page in pages.Where(_ => _ != null && _ != pageOverview && tabs.Pages.Contains(_))) {
+        if (page.Tag is ServerView view && view.HasWork)
           working.Add(page);
         else
           tabs.ClosePage(page);
@@ -436,14 +518,13 @@ namespace SQLIndexManager {
     // Nothing of the tab stays: its view lets go of the server and the grid, the page and its container of their windows
     private void OnTabClosed(object sender, PageClosedEventArgs e) {
       TabFormPage page = e.Page;
-      if (page.Tag is ServerView view) {
+      if (page.Tag is ServerView view)
         view.StateChanged -= OnViewStateChanged;
-        view.Dispose();
-      }
+      (page.Tag as Control)?.Dispose();
       page.Tag = null;
       page.ContentContainer?.Dispose();
       page.Dispose();
-      overview.ShowTabs(Views.ToList()); // Also when another tab is shown: its row would hold the view until the Overview is
+      overview.ShowTabs(Listed); // Also when another tab is shown: its row would hold the view until the Overview is
       RefreshAll();
       CollectSoon();
     }
@@ -485,33 +566,36 @@ namespace SQLIndexManager {
 
     // The buttons are of the tab shown; the Overview has nothing to scan
     private void ShowCommands(ServerView view) {
+      DatabasesView databases = ActiveDatabases;
       SetEnabled(buttonDatabases, view != null && !view.IsWorking);
-      SetEnabled(buttonRefreshIndex, view?.CanScan == true);
-      ShowFixOrStop(view);
+      ShowRefreshOrStop(view, databases);
+      SetEnabled(buttonFix, CanRun);
       SetVisible(buttonAutoScroll, view?.State == ServerViewState.Fixing);
       if (view != null && buttonAutoScroll.Down != view.FollowsFix)
         buttonAutoScroll.Down = view.FollowsFix;
     }
 
-    // The tab the Fix button was last shown for, and since when it is what it is there
-    private ServerView _fixOf;
+    // The tab the Refresh button was last shown for, and since when it is what it is there
+    private Control _refreshOf;
     private Stopwatch _turned;
 
-    // One button: it fixes, and while the tab works it stops that work
-    private void ShowFixOrStop(ServerView view) {
-      bool isStop = view?.IsWorking == true;
-      SvgImage icon = isStop ? Icons.StopOutline : Icons.RunOutline;
-      if (buttonFix.ImageOptions.SvgImage != icon) {
-        _turned = view == _fixOf ? Stopwatch.StartNew() : null;
-        buttonFix.ImageOptions.SvgImage = icon;
-        buttonFix.DropDownEnabled = !isStop;
-        buttonFix.Refresh();
+    // One button: it reads the tab anew, and while the tab works it stops that work
+    private void ShowRefreshOrStop(ServerView view, DatabasesView databases) {
+      bool isStop = view?.IsWorking == true || databases?.IsReading == true;
+      Control shown = (Control)view ?? databases;
+      SvgImage icon = isStop ? Icons.StopOutline : Icons.Refresh;
+      if (buttonRefreshIndex.ImageOptions.SvgImage != icon) {
+        _turned = shown != null && shown == _refreshOf ? Stopwatch.StartNew() : null;
+        buttonRefreshIndex.ImageOptions.SvgImage = icon;
+        buttonRefreshIndex.Refresh();
       }
-      string caption = isStop ? "Stop" : view?.IsPaused == true ? "Continue" : "Fix Indexes";
-      if (buttonFix.Caption != caption)
-        buttonFix.Caption = buttonFix.Hint = caption;
-      _fixOf = view;
-      SetEnabled(buttonFix, isStop ? view.CanStop : view?.CanFix == true);
+      string caption = isStop ? "Stop" : "Refresh";
+      if (buttonRefreshIndex.Caption != caption) {
+        buttonRefreshIndex.Caption = caption;
+        SetTip(buttonRefreshIndex, isStop ? caption : $"{caption} (F5)");
+      }
+      _refreshOf = shown;
+      SetEnabled(buttonRefreshIndex, isStop ? view?.CanStop ?? databases.CanStop : view?.CanScan ?? databases != null);
     }
 
     // The title row goes on drawing a button as it was until it is told to
@@ -520,6 +604,12 @@ namespace SQLIndexManager {
 
       item.Enabled = enabled;
       item.Refresh();
+    }
+
+    // The text alone: of a Hint the bar makes a tip with the caption in bold above it
+    private static void SetTip(BarItem item, string text) {
+      item.SuperTip = new SuperToolTip();
+      item.SuperTip.Items.Add(text);
     }
 
     private static void SetVisible(BarItem item, bool visible) {
@@ -546,26 +636,28 @@ namespace SQLIndexManager {
       ShowSearch();
       ShowStatus(active);
 
-      string title = active == null ? AppInfo.Title : $"{active.Host.Server} - {AppInfo.Title}";
+      RecentHost host = active?.Host ?? ActiveDatabases?.Host;
+      string title = host == null ? AppInfo.Title : $"{host.Server} - {AppInfo.Title}";
       if (Title != title)
         Text = title;
 
       if (tabs.SelectedPage == pageOverview)
-        overview.ShowTabs(Views.ToList());
+        overview.ShowTabs(Listed);
     }
 
     // The status bar is of the tab shown; on the Overview only the last message
     private void ShowStatus(ServerView view) {
-      ProgressStatus ps = view?.Progress;
-      SetCaption(labelInfo, view == null ? Output.Caption : view.Session?.BlockText is string block ? $"{view.Caption} ({block})" : view.Caption);
+      DatabasesView databases = ActiveDatabases;
+      ProgressStatus ps = view?.Progress ?? databases?.Progress;
+      SetCaption(labelInfo, view == null ? databases?.Caption ?? Output.Caption : view.Session?.BlockText is string block ? $"{view.Caption} ({block})" : view.Caption);
       SetCaption(labelErrors, ps?.Errors > 0 ? ps.Errors.ToString() : null);
       SetCaption(labelDatabases, ps?.Databases > 0 ? ps.Databases.ToString() : null);
-      SetCaption(labelIndexes, ps?.Indexes > 0 ? ps.IndexesText : null);
-      SetCaption(labelIndexesSize, ps?.IndexesSize > 0 ? ps.IndexesSize.FormatPages() : null);
+      SetCaption(labelIndexes, databases?.Chosen.Count > 0 ? $"{databases.Chosen.Count:n0}" : ps?.Indexes > 0 ? ps.IndexesText : null);
+      SetCaption(labelIndexesSize, databases?.Chosen.Count > 0 ? databases.Chosen.Size.FormatPages() : ps?.IndexesSize > 0 ? ps.IndexesSize.FormatPages() : null);
       long space = ps == null ? 0 : ps.Fixed > 0 ? ps.SavedSpace : ps.UnusedSpace;
       SetCaption(labelSavedSpace, space != 0 ? space.FormatPages() : null);
       SetCaption(labelElapsedTime, ps?.Duration.ElapsedMilliseconds > 0 ? ps.Duration.Elapsed.ToString(@"hh\:mm\:ss\.fff") : null);
-      SetCaption(labelServerInfo, view?.Host.ServerInfo.ToString());
+      SetCaption(labelServerInfo, (view?.Host ?? databases?.Host)?.ServerInfo.ToString());
     }
 
     private static void SetCaption(BarItem item, string caption) {
@@ -580,7 +672,7 @@ namespace SQLIndexManager {
 
     // The box searches the tab shown; what was typed for another one is kept in the Tag of its grid until it is back
     private void ShowSearch() {
-      GridControl grid = Active?.Grid ?? overview.Grid;
+      GridControl grid = Active?.Grid ?? ActiveDatabases?.Grid ?? overview.Grid;
       GridControl last = boxSearchControl.Client as GridControl;
       if (last == grid) return;
 

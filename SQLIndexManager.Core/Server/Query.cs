@@ -334,6 +334,12 @@ WHERE o.[type] IN ('V', 'U')
     )
 ";
 
+    public const string CompatibilityLevel = @"
+SELECT [compatibility_level]
+FROM sys.databases WITH(NOLOCK)
+WHERE [database_id] = DB_ID()
+";
+
     public const string StatsLite = @"
 INSERT INTO #Stats (ObjectID, IndexID, IsNoRecompute)
 SELECT DISTINCT s.[object_id]
@@ -450,6 +456,42 @@ FROM sys.partitions WITH(NOLOCK)
 WHERE [object_id] > 255
     AND [rows] > {0}
     AND [object_id] NOT IN (SELECT * FROM #ExcludeList)";
+
+    public const string ChosenList = @"
+IF OBJECT_ID('tempdb.dbo.#Chosen') IS NOT NULL
+    DROP TABLE #Chosen
+
+CREATE TABLE #Chosen (
+      ObjectID        INT NOT NULL
+    , IndexID         INT NOT NULL
+    , PartitionNumber INT NULL -- NULL: all of them
+    , UNIQUE CLUSTERED (ObjectID, IndexID, PartitionNumber)
+)
+{0}
+SELECT [object_id]
+     , [index_id]
+     , [partition_id]
+     , [partition_number]
+     , [rows]
+     , [data_compression]
+INTO #Partitions
+FROM sys.partitions p WITH(NOLOCK)
+WHERE [rows] > 0
+    AND EXISTS(
+        SELECT *
+        FROM #Chosen c
+        WHERE c.ObjectID = p.[object_id]
+            AND c.IndexID = p.[index_id]
+            AND (c.PartitionNumber IS NULL OR c.PartitionNumber = p.[partition_number])
+    )";
+
+    public const string ChosenRows = @"
+INSERT INTO #Chosen (ObjectID, IndexID, PartitionNumber)
+SELECT *
+FROM (
+    VALUES {0}
+) t (ObjectID, IndexID, PartitionNumber)
+";
 
     public const string IncludeList = @"
 IF OBJECT_ID('tempdb.dbo.#IncludeList') IS NOT NULL

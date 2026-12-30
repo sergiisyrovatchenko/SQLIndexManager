@@ -25,7 +25,8 @@ namespace SQLIndexManager {
                 host.ReadOnlyIntent ? "readonly" : null,
                 host.ConnectTimeout == null ? null : $"connect={host.ConnectTimeout}",
                 host.CommandTimeout == null ? null : $"command={host.CommandTimeout}",
-                host.ConnectedUtc?.ToString("'at='yyyyMMddHHmmss", CultureInfo.InvariantCulture)
+                Stamp("at", host.ConnectedUtc),
+                Stamp("explored", host.ExploredUtc)
             };
       string[] fields = {
                 host.Server,
@@ -37,6 +38,10 @@ namespace SQLIndexManager {
       return string.Join("\t", fields.Concat(host.Databases ?? new List<string>()).Select(_ => Uri.EscapeDataString(_ ?? string.Empty)));
     }
 
+    private const string StampFormat = "yyyyMMddHHmmss";
+
+    private static string Stamp(string name, DateTime? utc) => utc == null ? null : $"{name}={utc.Value.ToString(StampFormat, CultureInfo.InvariantCulture)}";
+
     private static RecentHost Parse(string line) {
       string[] fields = line.Split('\t').Select(Uri.UnescapeDataString).ToArray();
       if (fields.Length < 4 || fields[0].Length == 0) return null;
@@ -46,6 +51,10 @@ namespace SQLIndexManager {
         string option = options.FirstOrDefault(_ => _.StartsWith(name + "="));
         return option != null && int.TryParse(option.Substring(name.Length + 1), out int seconds) && seconds >= 0 ? seconds : (int?)null;
       }
+
+      DateTime? When(string name) =>
+        DateTime.TryParseExact(options.FirstOrDefault(_ => _.StartsWith(name + "="))?.Substring(name.Length + 1), StampFormat, CultureInfo.InvariantCulture,
+                               DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTime at) ? at : (DateTime?)null;
 
       return new RecentHost {
         Server = fields[0],
@@ -59,8 +68,8 @@ namespace SQLIndexManager {
         ReadOnlyIntent = options.Contains("readonly"),
         ConnectTimeout = Seconds("connect"),
         CommandTimeout = Seconds("command"),
-        ConnectedUtc = DateTime.TryParseExact(options.FirstOrDefault(_ => _.StartsWith("at=")), "'at='yyyyMMddHHmmss", CultureInfo.InvariantCulture,
-                                              DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTime at) ? at : (DateTime?)null,
+        ConnectedUtc = When("at"),
+        ExploredUtc = When("explored"),
         Databases = fields.Skip(4).Where(_ => _.Length > 0).ToList(),
         IsUserConnection = true
       };

@@ -63,6 +63,7 @@
     <Compile Include="Common\BarColors.cs" />
     <Compile Include="Common\Dialogs.cs" />
     <Compile Include="Common\Format.cs" />
+    <Compile Include="Common\GridFilter.cs" />
     <Compile Include="Common\GridMethod.cs" />
     <Compile Include="Common\IconEdits.cs" />
     <Compile Include="Common\RowChecks.cs" />
@@ -97,6 +98,7 @@
     <Compile Include="Settings\GridLayout.cs" />
     <Compile Include="Settings\HostStore.cs" />
     <Compile Include="Settings\OptionsStore.cs" />
+    <Compile Include="Settings\RecentEntry.cs" />
     <Compile Include="Settings\RecentHost.cs" />
     <Compile Include="Settings\Settings.cs" />
     <Compile Include="Settings\UserSettings.cs" />
@@ -105,6 +107,25 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="..\Version.cs">
       <Link>Properties\Version.cs</Link>
+    </Compile>
+    <Compile Include="Databases\BiggestTile.cs" />
+    <Compile Include="Databases\ChosenIndexes.cs" />
+    <Compile Include="Databases\ComparedRow.cs" />
+    <Compile Include="Databases\DatabaseObject.cs" />
+    <Compile Include="Databases\DatabaseQuery.cs" />
+    <Compile Include="Databases\DatabaseReader.cs" />
+    <Compile Include="Databases\DatabaseRow.cs" />
+    <Compile Include="Databases\FileStats.cs" />
+    <Compile Include="Controls\ChosenColumn.cs" />
+    <Compile Include="Controls\TileMap.cs" />
+    <Compile Include="Controls\DetailGrid.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Controls\DatabasesView.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\DatabasesView.Designer.cs">
+      <DependentUpon>DatabasesView.cs</DependentUpon>
     </Compile>
     <Compile Include="Controls\OverviewPage.cs">
       <SubType>UserControl</SubType>
@@ -206,6 +227,11 @@
     <EmbeddedResource Include="Images\Swap.svg" />
     <EmbeddedResource Include="Images\UpdateAvailable.svg" />
     <EmbeddedResource Include="Images\Script.svg" />
+    <EmbeddedResource Include="Images\DatabaseAudit.svg" />
+    <EmbeddedResource Include="Images\ThreeColumns.svg" />
+    <EmbeddedResource Include="Images\ThreeRows.svg" />
+    <EmbeddedResource Include="Images\Flame.svg" />
+    <EmbeddedResource Include="Images\Table.svg" />
     <EmbeddedResource Include="Images\DatabaseGroup.svg" />
     <EmbeddedResource Include="Images\Refresh.svg" />
     <EmbeddedResource Include="Images\Save.svg" />
@@ -234,6 +260,11 @@
     <None Include="Images\StatusInvalidOutline.png" />
     <None Include="Images\StopOutline.png" />
     <None Include="Images\Copy.png" />
+    <None Include="Images\DatabaseAudit.png" />
+    <None Include="Images\ThreeColumns.png" />
+    <None Include="Images\ThreeRows.png" />
+    <None Include="Images\Flame.png" />
+    <None Include="Images\Table.png" />
     <None Include="Images\DatabaseGroup.png" />
     <None Include="Images\Duration.png" />
     <None Include="Images\Eraser.png" />

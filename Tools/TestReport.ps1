@@ -46,12 +46,47 @@ if (-not $Trx) {
     $bin = Join-Path $root 'Bin\Tests'
     $dll = Join-Path $bin 'SQLIndexManager.AutoTests.dll'
     if (-not (Test-Path $dll)) { throw "$dll not found; run without -NoBuild." }
+    # Two processes side by side: within one, the tests of the windows wait for each other. DatabasesTests takes as long as all the
+    # others together, a new class goes to these by itself
+    $coreTests = 'FullyQualifiedName~SQLIndexManager.AutoTests.Core.'
+    $uiTests = 'FullyQualifiedName~SQLIndexManager.AutoTests.UI.'
+    $databases = $uiTests + 'DatabasesTests'
+    $others = "($uiTests&FullyQualifiedName!~.DatabasesTests)"
+    $filters = @(if ($Core -and -not $UI) { $coreTests } elseif ($UI -and -not $Core) { $databases, $others } else { "$databases|$coreTests", $others })
+
+    Write-Host 'Running the tests ...' -ForegroundColor Cyan
     $Trx = Join-Path $results 'tests.trx'
     if (Test-Path $Trx) { Remove-Item $Trx -Force }
-    Write-Host 'Running the tests ...' -ForegroundColor Cyan
-    $vsArgs = @($dll, "/TestAdapterPath:$bin", '/Platform:x64', '/Logger:trx;LogFileName=tests.trx', "/ResultsDirectory:$results")
-    if ($Core -ne $UI) { $vsArgs += "/TestCaseFilter:FullyQualifiedName~SQLIndexManager.AutoTests.$(if ($Core) { 'Core' } else { 'UI' })." }
-    & $vstest.FullName $vsArgs | Out-Null
+    $runs = @(for ($i = 0; $i -lt $filters.Count; $i++) {
+        $file = Join-Path $results "tests$i.trx"
+        $log = Join-Path $results "tests$i.log"
+        Remove-Item $file, $log -Force -ErrorAction SilentlyContinue
+        $vsArgs = @($dll, "/TestAdapterPath:$bin", '/Platform:x64', "/Logger:trx;LogFileName=tests$i.trx", "/ResultsDirectory:$results", "/TestCaseFilter:$($filters[$i])") | ForEach-Object { "`"$_`"" }
+        [pscustomobject]@{ Trx = $file; Log = $log; Process = Start-Process $vstest.FullName $vsArgs -NoNewWindow -PassThru -RedirectStandardOutput $log }
+    })
+    $runs.Process | Wait-Process
+
+    # Into one trx; a run that wrote none has not run its tests: that is not a success
+    foreach ($run in $runs) {
+        if (-not (Test-Path $run.Trx)) { throw "No test results: $($run.Trx) was not written.`n$(Get-Content $run.Log -Raw)" }
+    }
+    [xml]$all = Get-Content -LiteralPath $runs[0].Trx -Encoding UTF8
+    foreach ($run in ($runs | Select-Object -Skip 1)) {
+        [xml]$part = Get-Content -LiteralPath $run.Trx -Encoding UTF8
+        foreach ($list in 'Results', 'TestDefinitions', 'TestEntries') {
+            foreach ($node in @($part.TestRun.$list.ChildNodes)) { [void]$all.TestRun.SelectSingleNode("*[local-name()='$list']").AppendChild($all.ImportNode($node, $true)) }
+        }
+        foreach ($count in $part.TestRun.ResultSummary.Counters.Attributes) {
+            $sum = $all.TestRun.ResultSummary.Counters.Attributes[$count.Name]
+            $sum.Value = [string]([int]$sum.Value + [int]$count.Value)
+        }
+        if ($part.TestRun.ResultSummary.outcome -eq 'Failed') { $all.TestRun.ResultSummary.outcome = 'Failed' }
+        $times = $all.TestRun.Times; $other = $part.TestRun.Times
+        if ([DateTimeOffset]::Parse($other.start) -lt [DateTimeOffset]::Parse($times.start)) { $times.start = $other.start }
+        if ([DateTimeOffset]::Parse($other.finish) -gt [DateTimeOffset]::Parse($times.finish)) { $times.finish = $other.finish }
+    }
+    $all.Save($Trx)
+    Remove-Item @($runs.Trx + $runs.Log) -Force -ErrorAction SilentlyContinue
     # The trx logger leaves an empty Deploy_<user> <time> folder per run
     Get-ChildItem $results -Directory -Filter 'Deploy_*' | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 }

@@ -38,6 +38,16 @@ namespace SQLIndexManager {
     // "128 MB", "8 GB"
     public static string Megabytes(int value) => value > 1000 ? $"{Number(value / 1024m)} GB" : $"{Number(value)} MB";
 
+    // "0.5 KB", "12.3 MB"
+    public static string Bytes(long bytes) {
+      string[] units = { "KB", "MB", "GB" };
+      decimal value = bytes / 1024m;
+      int unit = 0;
+      for (; value >= 1024 && unit < units.Length - 1; unit++)
+        value /= 1024;
+      return $"{value:N1} {units[unit]}";
+    }
+
     private static string Number(decimal value) => value.ToString(value == Math.Truncate(value) ? "N0" : "N2");
 
   }

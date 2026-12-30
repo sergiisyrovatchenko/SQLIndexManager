@@ -28,6 +28,7 @@ namespace SQLIndexManager {
             this.buttonDatabases = new DevExpress.XtraBars.BarButtonItem();
             this.buttonRefreshIndex = new DevExpress.XtraBars.BarButtonItem();
             this.buttonFix = new DevExpress.XtraBars.BarButtonItem();
+            this.buttonRun = new DevExpress.XtraBars.BarButtonItem();
             this.buttonCopyFix = new DevExpress.XtraBars.BarButtonItem();
             this.buttonSaveFix = new DevExpress.XtraBars.BarButtonItem();
             this.buttonAutoScroll = new DevExpress.XtraBars.BarButtonItem();
@@ -74,6 +75,7 @@ namespace SQLIndexManager {
             this.buttonDatabases,
             this.buttonRefreshIndex,
             this.buttonFix,
+            this.buttonRun,
             this.buttonCopyFix,
             this.buttonSaveFix,
             this.buttonAutoScroll,
@@ -86,7 +88,7 @@ namespace SQLIndexManager {
             this.labelIndexes,
             this.labelErrors,
             this.labelDatabases});
-            this.barManager.MaxItemId = 40;
+            this.barManager.MaxItemId = 41;
             this.barManager.RepositoryItems.AddRange(new DevExpress.XtraEditors.Repository.RepositoryItem[] {
             this.boxSearchControl});
             this.barManager.StatusBar = this.statusBar;
@@ -146,7 +148,7 @@ namespace SQLIndexManager {
             // buttonNewConnection
             // 
             this.buttonNewConnection.Caption = "New Connection";
-            this.buttonNewConnection.Hint = "New Connection (Ctrl+E)";
+            this.buttonNewConnection.Hint = "New connection (F2)";
             this.buttonNewConnection.Id = 1;
             this.buttonNewConnection.Name = "buttonNewConnection";
             this.buttonNewConnection.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.ButtonNewConnectionClick);
@@ -162,7 +164,7 @@ namespace SQLIndexManager {
             // buttonLog
             // 
             this.buttonLog.Caption = "Show Log File";
-            this.buttonLog.Hint = "Show Log File";
+            this.buttonLog.Hint = "Open log file";
             this.buttonLog.Id = 4;
             this.buttonLog.Name = "buttonLog";
             this.buttonLog.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.ButtonLogClick);
@@ -179,37 +181,45 @@ namespace SQLIndexManager {
             // buttonDatabases
             // 
             this.buttonDatabases.Caption = "Select Databases";
-            this.buttonDatabases.Hint = "Select Databases (F4)";
+            this.buttonDatabases.Hint = "Select databases (F4)";
             this.buttonDatabases.Id = 20;
             this.buttonDatabases.Name = "buttonDatabases";
             this.buttonDatabases.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.ButtonDatabasesClick);
             // 
             // buttonRefreshIndex
             // 
-            this.buttonRefreshIndex.Caption = "Refresh Indexes";
-            this.buttonRefreshIndex.Hint = "Refresh Indexes (F5)";
+            this.buttonRefreshIndex.Caption = "Refresh";
+            this.buttonRefreshIndex.Hint = "Refresh (F5)";
             this.buttonRefreshIndex.Id = 21;
             this.buttonRefreshIndex.Name = "buttonRefreshIndex";
             this.buttonRefreshIndex.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.ButtonRefreshIndexClick);
             // 
             // buttonFix
             // 
-            this.buttonFix.Caption = "Fix Indexes";
-            this.buttonFix.Hint = "Fix Indexes";
+            this.buttonFix.ActAsDropDown = true;
+            this.buttonFix.Caption = "Maintenance";
+            this.buttonFix.Hint = "Maintenance";
             this.buttonFix.Id = 22;
             this.buttonFix.Name = "buttonFix";
             this.buttonFix.ButtonStyle = DevExpress.XtraBars.BarButtonStyle.DropDown;
             this.buttonFix.DropDownControl = this.popupFix;
-            this.buttonFix.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.ButtonFixClick);
             // 
             // popupFix
             // 
             this.popupFix.LinksPersistInfo.AddRange(new DevExpress.XtraBars.LinkPersistInfo[] {
-            new DevExpress.XtraBars.LinkPersistInfo(this.buttonCopyFix),
+            new DevExpress.XtraBars.LinkPersistInfo(this.buttonRun),
+            new DevExpress.XtraBars.LinkPersistInfo(this.buttonCopyFix, true),
             new DevExpress.XtraBars.LinkPersistInfo(this.buttonSaveFix)});
             this.popupFix.Manager = this.barManager;
             this.popupFix.Name = "popupFix";
             this.popupFix.BeforePopup += new System.ComponentModel.CancelEventHandler(this.OnPopupFixOpening);
+            // 
+            // buttonRun
+            // 
+            this.buttonRun.Caption = "Run maintenance";
+            this.buttonRun.Id = 40;
+            this.buttonRun.Name = "buttonRun";
+            this.buttonRun.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.ButtonRunClick);
             // 
             // buttonCopyFix
             // 
@@ -228,7 +238,7 @@ namespace SQLIndexManager {
             // buttonAutoScroll
             // 
             this.buttonAutoScroll.Caption = "Auto Scroll";
-            this.buttonAutoScroll.Hint = "Auto Scroll Window";
+            this.buttonAutoScroll.Hint = "Follow the current index";
             this.buttonAutoScroll.Id = 26;
             this.buttonAutoScroll.Name = "buttonAutoScroll";
             this.buttonAutoScroll.ButtonStyle = DevExpress.XtraBars.BarButtonStyle.Check;
@@ -256,7 +266,7 @@ namespace SQLIndexManager {
             // labelInfo
             // 
             this.labelInfo.Border = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
-            this.labelInfo.Hint = "Output";
+            this.labelInfo.Hint = "Status";
             this.labelInfo.Id = 10;
             this.labelInfo.Name = "labelInfo";
             // 
@@ -324,7 +334,7 @@ namespace SQLIndexManager {
             // 
             this.labelDatabases.Border = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
             this.labelDatabases.Alignment = DevExpress.XtraBars.BarItemLinkAlignment.Right;
-            this.labelDatabases.Hint = "Databases";
+            this.labelDatabases.Hint = "Selected databases";
             this.labelDatabases.Id = 17;
             this.labelDatabases.Name = "labelDatabases";
             this.labelDatabases.PaintStyle = DevExpress.XtraBars.BarItemPaintStyle.CaptionGlyph;
@@ -435,6 +445,7 @@ namespace SQLIndexManager {
     private BarButtonItem buttonDatabases;
     private BarButtonItem buttonRefreshIndex;
     private BarButtonItem buttonFix;
+    private BarButtonItem buttonRun;
     private BarButtonItem buttonCopyFix;
     private BarButtonItem buttonSaveFix;
     private BarButtonItem buttonAutoScroll;

@@ -1,8 +1,4 @@
-﻿using System;
-using System.Drawing;
-using System.Windows.Forms;
-using DevExpress.Utils;
-using DevExpress.Utils.Design;
+﻿using DevExpress.Utils;
 using DevExpress.Utils.Drawing;
 using DevExpress.Utils.Svg;
 using DevExpress.XtraGrid;
@@ -10,6 +6,9 @@ using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraGrid.Views.Grid.ViewInfo;
+using System;
+using System.Drawing;
+using System.Windows.Forms;
 
 namespace SQLIndexManager {
 
@@ -82,6 +81,9 @@ namespace SQLIndexManager {
 
           case "RowsCount":
           case "RowsSampled":
+          case "TotalRows":
+          case "StatsRows":
+          case "ModificationCounter":
           case "TotalUpdates":
           case "TotalScans":
           case "TotalSeeks":
@@ -97,9 +99,19 @@ namespace SQLIndexManager {
       switch (e.Column.FieldName) {
         case "TotalSize":
         case "DataSize":
-        case "DataFreeSize":
+        case "DataUsedSize":
         case "LogSize":
-        case "LogFreeSize":
+        case "LogUsedSize":
+        case "FullBackupSize":
+        case "DiffBackupSize":
+        case "LogBackupSize":
+        case "FileSize":
+        case "UsedSize":
+        case "FreeSize":
+        case "Size":
+        case "IndexSize":
+        case "UncompressedSize":
+        case "UnusedSpace":
         case "PagesCount":
         case "PagesCountBefore":
         case "UnusedPagesCount":
@@ -108,18 +120,45 @@ namespace SQLIndexManager {
             e.DisplayText = Convert.ToInt64(e.Value).FormatPages() + " ";
           break;
 
+        case "ReadRate":
+        case "WriteRate":
+          if (e.Value != null)
+            e.DisplayText = (long)e.Value == 0 ? string.Empty : Format.Bytes((long)e.Value) + "/s ";
+          break;
+
+        case "ReadSize":
+        case "WrittenSize":
+          if (e.Value != null)
+            e.DisplayText = (long)e.Value == 0 ? string.Empty : Format.Bytes((long)e.Value) + " ";
+          break;
+
+        case "ReadLatency":
+        case "WriteLatency":
+          if (e.Value != null)
+            e.DisplayText = $"{(double)e.Value:N1} ms ";
+          break;
+
         case "CreateDate":
         case "ModifyDate":
         case "IndexStats":
         case "LastUsage":
         case "LastWrite":
         case "LastRead":
+        case "FullBackupDate":
+        case "DiffBackupDate":
+        case "LogBackupDate":
+        case "CreatedAt":
+        case "ModifiedAt":
+        case "LastReadAt":
+        case "LastWriteAt":
+        case "StatsUpdatedAt":
           if (e.Value != null)
-            e.DisplayText = $"{(DateTime)e.Value:dd/MM/yy HH:mm}";
+            e.DisplayText = $"{(DateTime)e.Value:yyyy-MM-dd HH:mm}";
           break;
 
         case "FixType":
-          e.DisplayText = ((IndexOp)e.Value).Description();
+          if (e.Value is IndexOp op)
+            e.DisplayText = op.Description();
           break;
 
         case "Duration":

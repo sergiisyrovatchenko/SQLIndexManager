@@ -13,8 +13,8 @@ namespace SQLIndexManager {
     private const int Retries = 3;
     private const int ReportInterval = 150;
 
-    // A database that fails is skipped and counted in ps.Errors, its error is thrown only when nothing was read at all
-    public static void Scan(Host host, ConnectionList connections, List<Index> scanned, ProgressStatus ps, IProgress<ProgressStatus> progress = null) {
+    // A database that fails is skipped and counted in ps.Errors, its error is thrown only when nothing was read at all chosen
+    public static void Scan(Host host, ConnectionList connections, List<Index> scanned, ProgressStatus ps, IProgress<ProgressStatus> progress = null, IReadOnlyCollection<IndexKey> chosen = null) {
       Connection.Describe(host);
       SessionMonitor.Begin(host);
       SqlException error = null;
@@ -27,7 +27,7 @@ namespace SQLIndexManager {
 
         try {
           if (connections.Get(database) is SqlConnection connection) {
-            List<Index> indexes = Describe(connections, connection, database, host.ServerInfo);
+            List<Index> indexes = Describe(connections, connection, database, host.ServerInfo, chosen?.Where(_ => _.DatabaseName == database).ToList());
             scanned.AddRange(indexes); // The server may be lost before the last of them has its fragmentation
             ReadFragmentation(connections, database, indexes, ps, progress);
             Report(ps, indexes, progress);
@@ -61,7 +61,7 @@ namespace SQLIndexManager {
     }
 
     // Asked again after an error: a timeout, a broken connection, a table dropped meanwhile may not come a second time
-    private static List<Index> Describe(ConnectionList connections, SqlConnection connection, string database, ServerInfo serverInfo) {
+    private static List<Index> Describe(ConnectionList connections, SqlConnection connection, string database, ServerInfo serverInfo, IReadOnlyCollection<IndexKey> chosen) {
       Job.Current?.Begin(null);
       Output.Add($"Describe: {database}");
       Stopwatch watch = Stopwatch.StartNew();
@@ -69,7 +69,7 @@ namespace SQLIndexManager {
 
       for (int i = 1; indexes == null; i++) {
         try {
-          indexes = QueryEngine.GetIndexes(connection, serverInfo);
+          indexes = QueryEngine.GetIndexes(connection, serverInfo, chosen);
         }
         catch (SqlException ex) when (i < Retries && !Job.IsStopRequested) {
           Output.Add($"Pre-describe #{i} failed: {database}", ex.Message);

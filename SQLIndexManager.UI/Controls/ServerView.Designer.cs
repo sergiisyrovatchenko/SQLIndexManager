@@ -75,8 +75,6 @@
             DevExpress.XtraEditors.FormatConditionRuleDataBar formatConditionRuleDataBar10 = new DevExpress.XtraEditors.FormatConditionRuleDataBar();
             DevExpress.XtraGrid.GridFormatRule gridFormatRule12 = new DevExpress.XtraGrid.GridFormatRule();
             DevExpress.XtraEditors.FormatConditionRuleDataBar formatConditionRuleDataBar11 = new DevExpress.XtraEditors.FormatConditionRuleDataBar();
-            DevExpress.XtraGrid.GridFormatRule gridFormatRule13 = new DevExpress.XtraGrid.GridFormatRule();
-            DevExpress.XtraEditors.FormatConditionRuleDataBar formatConditionRuleDataBar12 = new DevExpress.XtraEditors.FormatConditionRuleDataBar();
             this.popupIndexOperation = new DevExpress.XtraEditors.Repository.RepositoryItemLookUpEdit();
             this.textProgress = new DevExpress.XtraEditors.Repository.RepositoryItemTextEdit();
             this.grid = new DevExpress.XtraGrid.GridControl();
@@ -214,19 +212,21 @@
             ObjectName.OptionsFilter.FilterPopupMode = DevExpress.XtraGrid.Columns.FilterPopupMode.CheckedList;
             ObjectName.Visible = true;
             ObjectName.VisibleIndex = 4;
-            ObjectName.Width = 155;
+            ObjectName.Width = 160;
             // 
             // FileGroupName
             // 
+            FileGroupName.AppearanceCell.Options.UseTextOptions = true;
+            FileGroupName.AppearanceCell.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
             FileGroupName.Caption = "File Group";
             FileGroupName.FieldName = "FileGroupName";
             FileGroupName.MaxWidth = 200;
-            FileGroupName.MinWidth = 78;
+            FileGroupName.MinWidth = 75;
             FileGroupName.Name = "FileGroupName";
             FileGroupName.OptionsColumn.AllowEdit = false;
             FileGroupName.OptionsColumn.AllowFocus = false;
             FileGroupName.OptionsFilter.FilterPopupMode = DevExpress.XtraGrid.Columns.FilterPopupMode.CheckedList;
-            FileGroupName.Width = 78;
+            FileGroupName.Width = 75;
             // 
             // IndexName
             // 
@@ -241,7 +241,7 @@
             IndexName.OptionsFilter.FilterPopupMode = DevExpress.XtraGrid.Columns.FilterPopupMode.CheckedList;
             IndexName.Visible = true;
             IndexName.VisibleIndex = 5;
-            IndexName.Width = 210;
+            IndexName.Width = 220;
             // 
             // IndexType
             // 
@@ -282,8 +282,8 @@
             IndexStats.Caption = "Statistics";
             IndexStats.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
             IndexStats.FieldName = "IndexStats";
-            IndexStats.MaxWidth = 104;
-            IndexStats.MinWidth = 104;
+            IndexStats.MaxWidth = 110;
+            IndexStats.MinWidth = 110;
             IndexStats.Name = "IndexStats";
             IndexStats.OptionsColumn.AllowEdit = false;
             IndexStats.OptionsColumn.AllowFocus = false;
@@ -291,7 +291,7 @@
             IndexStats.OptionsFilter.FilterPopupMode = DevExpress.XtraGrid.Columns.FilterPopupMode.DateSmart;
             IndexStats.Visible = true;
             IndexStats.VisibleIndex = 12;
-            IndexStats.Width = 104;
+            IndexStats.Width = 110;
             // 
             // TotalUpdates
             // 
@@ -318,8 +318,8 @@
             LastUsage.Caption = "Last Usage";
             LastUsage.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
             LastUsage.FieldName = "LastUsage";
-            LastUsage.MaxWidth = 104;
-            LastUsage.MinWidth = 104;
+            LastUsage.MaxWidth = 110;
+            LastUsage.MinWidth = 110;
             LastUsage.Name = "LastUsage";
             LastUsage.OptionsColumn.AllowEdit = false;
             LastUsage.OptionsColumn.AllowFocus = false;
@@ -327,7 +327,7 @@
             LastUsage.OptionsFilter.FilterPopupMode = DevExpress.XtraGrid.Columns.FilterPopupMode.DateSmart;
             LastUsage.Visible = true;
             LastUsage.VisibleIndex = 17;
-            LastUsage.Width = 104;
+            LastUsage.Width = 110;
             // 
             // FixType
             // 
@@ -475,14 +475,14 @@
             FillFactor.AppearanceCell.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
             FillFactor.Caption = "Fill Factor";
             FillFactor.FieldName = "FillFactor";
-            FillFactor.MaxWidth = 60;
-            FillFactor.MinWidth = 60;
+            FillFactor.MaxWidth = 50;
+            FillFactor.MinWidth = 50;
             FillFactor.Name = "FillFactor";
             FillFactor.OptionsColumn.AllowEdit = false;
             FillFactor.OptionsColumn.AllowFocus = false;
             FillFactor.OptionsColumn.AllowSize = false;
             FillFactor.OptionsFilter.FilterPopupMode = DevExpress.XtraGrid.Columns.FilterPopupMode.CheckedList;
-            FillFactor.Width = 60;
+            FillFactor.Width = 50;
             // 
             // IsPK
             // 
@@ -576,8 +576,8 @@
             // 
             TotalLookups.Caption = "Lookups";
             TotalLookups.FieldName = "TotalLookups";
-            TotalLookups.MaxWidth = 95;
-            TotalLookups.MinWidth = 95;
+            TotalLookups.MaxWidth = 90;
+            TotalLookups.MinWidth = 90;
             TotalLookups.Name = "TotalLookups";
             TotalLookups.OptionsColumn.AllowEdit = false;
             TotalLookups.OptionsColumn.AllowFocus = false;
@@ -586,11 +586,11 @@
             TotalLookups.OptionsFilter.PopupExcelFilterDefaultTab = DevExpress.XtraGrid.Columns.ExcelFilterDefaultTab.Values;
             TotalLookups.OptionsFilter.PopupExcelFilterEnumFilters = DevExpress.XtraGrid.Columns.ExcelFilterEnumFilters.EqualityFilters;
             TotalLookups.OptionsFilter.PopupExcelFilterNumericValuesTabFilterType = DevExpress.XtraGrid.Columns.ExcelFilterNumericValuesTabFilterType.Range;
-            TotalLookups.Width = 95;
+            TotalLookups.Width = 90;
             // 
             // IndexColumns
             // 
-            IndexColumns.Caption = "Index Columns";
+            IndexColumns.Caption = "Key Columns";
             IndexColumns.FieldName = "IndexColumns";
             IndexColumns.MaxWidth = 1000;
             IndexColumns.MinWidth = 150;
@@ -598,7 +598,7 @@
             IndexColumns.OptionsColumn.AllowEdit = false;
             IndexColumns.OptionsColumn.AllowFocus = false;
             IndexColumns.OptionsFilter.AllowFilter = false;
-            IndexColumns.Width = 150;
+            IndexColumns.Width = 160;
             // 
             // IncludedColumns
             // 
@@ -687,14 +687,14 @@
             CreateDate.Caption = "Create Date";
             CreateDate.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
             CreateDate.FieldName = "CreateDate";
-            CreateDate.MaxWidth = 105;
-            CreateDate.MinWidth = 105;
+            CreateDate.MaxWidth = 110;
+            CreateDate.MinWidth = 110;
             CreateDate.Name = "CreateDate";
             CreateDate.OptionsColumn.AllowEdit = false;
             CreateDate.OptionsColumn.AllowFocus = false;
             CreateDate.OptionsColumn.AllowSize = false;
             CreateDate.OptionsFilter.FilterPopupMode = DevExpress.XtraGrid.Columns.FilterPopupMode.DateSmart;
-            CreateDate.Width = 105;
+            CreateDate.Width = 110;
             // 
             // ModifyDate
             // 
@@ -703,14 +703,14 @@
             ModifyDate.Caption = "Modify Date";
             ModifyDate.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
             ModifyDate.FieldName = "ModifyDate";
-            ModifyDate.MaxWidth = 105;
-            ModifyDate.MinWidth = 105;
+            ModifyDate.MaxWidth = 110;
+            ModifyDate.MinWidth = 110;
             ModifyDate.Name = "ModifyDate";
             ModifyDate.OptionsColumn.AllowEdit = false;
             ModifyDate.OptionsColumn.AllowFocus = false;
             ModifyDate.OptionsColumn.AllowSize = false;
             ModifyDate.OptionsFilter.FilterPopupMode = DevExpress.XtraGrid.Columns.FilterPopupMode.DateSmart;
-            ModifyDate.Width = 105;
+            ModifyDate.Width = 110;
             // 
             // LastRead
             // 
@@ -719,14 +719,14 @@
             LastRead.Caption = "Last Read";
             LastRead.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
             LastRead.FieldName = "LastRead";
-            LastRead.MaxWidth = 105;
-            LastRead.MinWidth = 105;
+            LastRead.MaxWidth = 110;
+            LastRead.MinWidth = 110;
             LastRead.Name = "LastRead";
             LastRead.OptionsColumn.AllowEdit = false;
             LastRead.OptionsColumn.AllowFocus = false;
             LastRead.OptionsColumn.AllowSize = false;
             LastRead.OptionsFilter.FilterPopupMode = DevExpress.XtraGrid.Columns.FilterPopupMode.DateSmart;
-            LastRead.Width = 105;
+            LastRead.Width = 110;
             // 
             // LastWrite
             // 
@@ -735,21 +735,23 @@
             LastWrite.Caption = "Last Write";
             LastWrite.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
             LastWrite.FieldName = "LastWrite";
-            LastWrite.MaxWidth = 105;
-            LastWrite.MinWidth = 105;
+            LastWrite.MaxWidth = 110;
+            LastWrite.MinWidth = 110;
             LastWrite.Name = "LastWrite";
             LastWrite.OptionsColumn.AllowEdit = false;
             LastWrite.OptionsColumn.AllowFocus = false;
             LastWrite.OptionsColumn.AllowSize = false;
             LastWrite.OptionsFilter.FilterPopupMode = DevExpress.XtraGrid.Columns.FilterPopupMode.DateSmart;
-            LastWrite.Width = 105;
+            LastWrite.Width = 110;
             // 
             // StatsSampled
             // 
-            StatsSampled.Caption = "Stats Sampled";
+            StatsSampled.AppearanceCell.Options.UseTextOptions = true;
+            StatsSampled.AppearanceCell.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+            StatsSampled.Caption = "Sampled";
             StatsSampled.FieldName = "StatsSampled";
-            StatsSampled.MaxWidth = 90;
-            StatsSampled.MinWidth = 90;
+            StatsSampled.MaxWidth = 60;
+            StatsSampled.MinWidth = 60;
             StatsSampled.Name = "StatsSampled";
             StatsSampled.OptionsColumn.AllowEdit = false;
             StatsSampled.OptionsColumn.AllowFocus = false;
@@ -758,7 +760,7 @@
             StatsSampled.OptionsFilter.PopupExcelFilterDefaultTab = DevExpress.XtraGrid.Columns.ExcelFilterDefaultTab.Values;
             StatsSampled.OptionsFilter.PopupExcelFilterEnumFilters = DevExpress.XtraGrid.Columns.ExcelFilterEnumFilters.EqualityFilters;
             StatsSampled.OptionsFilter.PopupExcelFilterNumericValuesTabFilterType = DevExpress.XtraGrid.Columns.ExcelFilterNumericValuesTabFilterType.Range;
-            StatsSampled.Width = 90;
+            StatsSampled.Width = 60;
             // 
             // IsNoRecompute
             // 
@@ -777,8 +779,8 @@
             // 
             RowsSampled.Caption = "Rows Sampled";
             RowsSampled.FieldName = "RowsSampled";
-            RowsSampled.MaxWidth = 100;
-            RowsSampled.MinWidth = 100;
+            RowsSampled.MaxWidth = 90;
+            RowsSampled.MinWidth = 90;
             RowsSampled.Name = "RowsSampled";
             RowsSampled.OptionsColumn.AllowEdit = false;
             RowsSampled.OptionsColumn.AllowFocus = false;
@@ -787,7 +789,7 @@
             RowsSampled.OptionsFilter.PopupExcelFilterDefaultTab = DevExpress.XtraGrid.Columns.ExcelFilterDefaultTab.Values;
             RowsSampled.OptionsFilter.PopupExcelFilterEnumFilters = DevExpress.XtraGrid.Columns.ExcelFilterEnumFilters.EqualityFilters;
             RowsSampled.OptionsFilter.PopupExcelFilterNumericValuesTabFilterType = DevExpress.XtraGrid.Columns.ExcelFilterNumericValuesTabFilterType.Range;
-            RowsSampled.Width = 100;
+            RowsSampled.Width = 90;
             // 
             // grid
             // 
@@ -1070,26 +1072,6 @@
             formatConditionRuleDataBar11.PredefinedName = null;
             formatConditionRuleDataBar11.RightToLeft = DevExpress.Utils.DefaultBoolean.False;
             gridFormatRule12.Rule = formatConditionRuleDataBar11;
-            gridFormatRule13.Column = StatsSampled;
-            gridFormatRule13.ColumnApplyTo = StatsSampled;
-            gridFormatRule13.Name = "StatsSampled";
-            formatConditionRuleDataBar12.AllowNegativeAxis = false;
-            formatConditionRuleDataBar12.DrawAxis = false;
-            formatConditionRuleDataBar12.Maximum = new decimal(new int[] {
-            100,
-            0,
-            0,
-            0});
-            formatConditionRuleDataBar12.MaximumType = DevExpress.XtraEditors.FormatConditionValueType.Number;
-            formatConditionRuleDataBar12.Minimum = new decimal(new int[] {
-            1,
-            0,
-            0,
-            0});
-            formatConditionRuleDataBar12.MinimumType = DevExpress.XtraEditors.FormatConditionValueType.Number;
-            formatConditionRuleDataBar12.PredefinedName = null;
-            formatConditionRuleDataBar12.RightToLeft = DevExpress.Utils.DefaultBoolean.False;
-            gridFormatRule13.Rule = formatConditionRuleDataBar12;
             this.view.FormatRules.Add(gridFormatRule2);
             this.view.FormatRules.Add(gridFormatRule3);
             this.view.FormatRules.Add(gridFormatRule4);
@@ -1101,7 +1083,6 @@
             this.view.FormatRules.Add(gridFormatRule10);
             this.view.FormatRules.Add(gridFormatRule11);
             this.view.FormatRules.Add(gridFormatRule12);
-            this.view.FormatRules.Add(gridFormatRule13);
             this.view.GridControl = this.grid;
             this.view.Name = "view";
             this.view.OptionsClipboard.AllowCopy = DevExpress.Utils.DefaultBoolean.True;

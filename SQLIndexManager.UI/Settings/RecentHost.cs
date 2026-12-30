@@ -17,6 +17,7 @@ namespace SQLIndexManager {
 
     // When it was connected to last, for the list of the recent connections
     public DateTime? ConnectedUtc { get; set; }
+    public DateTime? ExploredUtc { get; set; }
 
     // Its own for a tab: what is chosen there is not another tab's. The list of databases is replaced, never changed
     public RecentHost Clone() => (RecentHost)MemberwiseClone();

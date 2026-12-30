@@ -1,10 +1,10 @@
-﻿using System;
+﻿using DevExpress.XtraEditors;
+using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 
 namespace SQLIndexManager {
 
@@ -64,10 +64,15 @@ namespace SQLIndexManager {
       return true;
     }
 
+    // The tests open no browser
+    internal static Action<string> Start = url => {
+      using (Process.Start(url)) { }
+    };
+
     // A web page in the default browser; none set: said in a message, not as an error of the application
     public static void OpenLink(IWin32Window owner, string url) {
       try {
-        using (Process.Start(url)) { }
+        Start(url);
       }
       catch (Win32Exception ex) {
         XtraMessageBox.Show(owner, ex.Message + Environment.NewLine + url, "Open link", MessageBoxButtons.OK, MessageBoxIcon.Error);

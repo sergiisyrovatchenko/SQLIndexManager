@@ -1,14 +1,13 @@
-﻿using System;
+﻿using DevExpress.Data;
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid.Columns;
+using System;
 using System.Collections.Generic;
 using System.Data.SqlClient;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.Data;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
 
 namespace SQLIndexManager {
 
@@ -38,7 +37,7 @@ namespace SQLIndexManager {
 
       // Azure does not tell the sizes
       if (_host.ServerInfo.IsAzure) {
-        TotalSize.Visible = DataSize.Visible = LogSize.Visible = DataFreeSize.Visible = LogFreeSize.Visible = false;
+        TotalSize.Visible = DataSize.Visible = LogSize.Visible = DataUsedSize.Visible = LogUsedSize.Visible = false;
         view.SortInfo.Clear();
         view.SortInfo.Add(new GridColumnSortInfo(DatabaseName, ColumnSortOrder.Ascending));
       }
@@ -133,10 +132,7 @@ namespace SQLIndexManager {
       grid.DataSource = null;
 
       if (_databases.Count > 0) {
-        long max = _databases.Max(_ => _.TotalSize);
-        foreach (GridFormatRule rule in view.FormatRules)
-          ((FormatConditionRuleDataBar)rule.Rule).Maximum = max;
-
+        BarColors.Scale(view, _databases.Max(_ => _.TotalSize), _databases.Max(_ => _.DataSize), _databases.Max(_ => _.LogSize));
         grid.DataSource = _databases;
       }
 

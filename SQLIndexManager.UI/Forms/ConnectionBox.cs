@@ -30,15 +30,20 @@ namespace SQLIndexManager {
 
     public ConnectionBox() : this(null, false) { }
 
+    private readonly bool _isDatabases;
+
     // Host: the connection to start with, the last one without it. connect: Connect is pressed for the user, unless a password has to be typed
-    public ConnectionBox(RecentHost host, bool connect) {
+    // isDatabases: to look at all the databases of the server, not to maintain indexes. The timeouts are then only shown, they are those of the settings
+    public ConnectionBox(RecentHost host, bool connect, bool isDatabases = false) {
       InitializeComponent();
 
-      IconOptions.SvgImage = Icons.Connect;
+      _isDatabases = isDatabases;
+      IconOptions.SvgImage = isDatabases ? Icons.DatabaseAudit : Icons.Connect;
+      _connectTimeout.Enabled = _timeout.Enabled = !isDatabases;
       foreach (LabelControl label in new[] { _historyHeader, _connectionHeader, _optionsHeader, _status })
         label.Appearance.ForeColor = MutedText;
 
-      EditorButton eraser = new EditorButton(ButtonPredefines.Glyph) { ToolTip = "Clear the recent connections" };
+      EditorButton eraser = new EditorButton(ButtonPredefines.Glyph) { ToolTip = "Clear recent connections" };
       eraser.ImageOptions.SvgImage = Icons.Eraser;
       eraser.ImageOptions.SvgImageSize = new Size(16, 16);
       _history.Properties.Buttons.Add(eraser);
@@ -120,7 +125,10 @@ namespace SQLIndexManager {
         XtraMessageBox.Show(this, ServerInfo.NotSupported, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
       }
       else {
-        host.ConnectedUtc = DateTime.UtcNow;
+        if (_isDatabases)
+          host.ExploredUtc = DateTime.UtcNow;
+        else
+          host.ConnectedUtc = DateTime.UtcNow;
         Host = host;
         DialogResult = DialogResult.OK;
       }
@@ -175,8 +183,8 @@ namespace SQLIndexManager {
         TrustCertificate = _trustCert.Checked,
         MultiSubnet = _multiSubnet.Checked,
         ReadOnlyIntent = _readOnlyIntent.Checked,
-        ConnectTimeout = (int)_connectTimeout.Value,
-        CommandTimeout = (int)_timeout.Value,
+        ConnectTimeout = _isDatabases ? (int?)null : (int)_connectTimeout.Value,
+        CommandTimeout = _isDatabases ? (int?)null : (int)_timeout.Value,
         IsUserConnection = true
       };
 
@@ -201,8 +209,8 @@ namespace SQLIndexManager {
       _trustCert.Checked = host.TrustCertificate;
       _multiSubnet.Checked = host.MultiSubnet;
       _readOnlyIntent.Checked = host.ReadOnlyIntent;
-      _connectTimeout.Value = host.ConnectTimeout ?? Settings.Options.ConnectionTimeout;
-      _timeout.Value = host.CommandTimeout ?? Settings.Options.CommandTimeout;
+      _connectTimeout.Value = (_isDatabases ? null : host.ConnectTimeout) ?? Settings.Options.ConnectionTimeout;
+      _timeout.Value = (_isDatabases ? null : host.CommandTimeout) ?? Settings.Options.CommandTimeout;
     }
 
     #endregion

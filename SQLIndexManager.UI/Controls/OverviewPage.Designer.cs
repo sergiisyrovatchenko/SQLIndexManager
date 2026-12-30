@@ -24,6 +24,7 @@
             this._logoTitle = new DevExpress.XtraEditors.LabelControl();
             this._logoSubtitle = new DevExpress.XtraEditors.LabelControl();
             this._connectButton = new DevExpress.XtraEditors.SimpleButton();
+            this._databasesButton = new DevExpress.XtraEditors.SimpleButton();
             this._settingsButton = new DevExpress.XtraEditors.SimpleButton();
             this._recentHeader = new DevExpress.XtraEditors.LabelControl();
             this._recentClear = new DevExpress.XtraEditors.LabelControl();
@@ -80,6 +81,7 @@
             this._startPanel.Controls.Add(this._logoTitle);
             this._startPanel.Controls.Add(this._logoSubtitle);
             this._startPanel.Controls.Add(this._connectButton);
+            this._startPanel.Controls.Add(this._databasesButton);
             this._startPanel.Controls.Add(this._settingsButton);
             this._startPanel.Controls.Add(this._recentHeader);
             this._startPanel.Controls.Add(this._recentClear);
@@ -147,10 +149,30 @@
             this._connectButton.Padding = new System.Windows.Forms.Padding(10, 0, 0, 0);
             this._connectButton.Size = new System.Drawing.Size(252, 36);
             this._connectButton.TabIndex = 1;
-            this._connectButton.Tag = "Ctrl+E";
+            this._connectButton.Tag = "F2";
             this._connectButton.Text = "Connect to server...";
             this._connectButton.Click += new System.EventHandler(this.OnConnectClick);
             this._connectButton.Paint += new System.Windows.Forms.PaintEventHandler(this.OnButtonPaint);
+            // 
+            // _databasesButton
+            // 
+            this._databasesButton.AllowFocus = false;
+            this._databasesButton.Appearance.Font = new System.Drawing.Font("Segoe UI", 10F);
+            this._databasesButton.Appearance.Options.UseFont = true;
+            this._databasesButton.Appearance.Options.UseTextOptions = true;
+            this._databasesButton.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Near;
+            this._databasesButton.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
+            this._databasesButton.ImageOptions.ImageToTextIndent = 8;
+            this._databasesButton.ImageOptions.SvgImageSize = new System.Drawing.Size(16, 16);
+            this._databasesButton.Location = new System.Drawing.Point(14, 149);
+            this._databasesButton.Name = "_databasesButton";
+            this._databasesButton.Padding = new System.Windows.Forms.Padding(10, 0, 0, 0);
+            this._databasesButton.Size = new System.Drawing.Size(252, 36);
+            this._databasesButton.TabIndex = 2;
+            this._databasesButton.Tag = "F3";
+            this._databasesButton.Text = "Explore databases...";
+            this._databasesButton.Click += new System.EventHandler(this.OnDatabasesClick);
+            this._databasesButton.Paint += new System.Windows.Forms.PaintEventHandler(this.OnButtonPaint);
             // 
             // _settingsButton
             // 
@@ -162,11 +184,11 @@
             this._settingsButton.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
             this._settingsButton.ImageOptions.ImageToTextIndent = 8;
             this._settingsButton.ImageOptions.SvgImageSize = new System.Drawing.Size(16, 16);
-            this._settingsButton.Location = new System.Drawing.Point(14, 149);
+            this._settingsButton.Location = new System.Drawing.Point(14, 193);
             this._settingsButton.Name = "_settingsButton";
             this._settingsButton.Padding = new System.Windows.Forms.Padding(10, 0, 0, 0);
             this._settingsButton.Size = new System.Drawing.Size(252, 36);
-            this._settingsButton.TabIndex = 2;
+            this._settingsButton.TabIndex = 3;
             this._settingsButton.Tag = "F12";
             this._settingsButton.Text = "Settings...";
             this._settingsButton.Click += new System.EventHandler(this.OnSettingsClick);
@@ -178,7 +200,7 @@
             this._recentHeader.Appearance.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(30)))), ((int)(((byte)(30)))), ((int)(((byte)(30)))));
             this._recentHeader.Appearance.Options.UseFont = true;
             this._recentHeader.Appearance.Options.UseForeColor = true;
-            this._recentHeader.Location = new System.Drawing.Point(14, 213);
+            this._recentHeader.Location = new System.Drawing.Point(14, 257);
             this._recentHeader.Name = "_recentHeader";
             this._recentHeader.Size = new System.Drawing.Size(149, 23);
             this._recentHeader.TabIndex = 6;
@@ -188,7 +210,7 @@
             // 
             this._recentClear.Cursor = System.Windows.Forms.Cursors.Hand;
             this._recentClear.ImageOptions.SvgImageSize = new System.Drawing.Size(16, 16);
-            this._recentClear.Location = new System.Drawing.Point(244, 217);
+            this._recentClear.Location = new System.Drawing.Point(244, 261);
             this._recentClear.Name = "_recentClear";
             this._recentClear.Size = new System.Drawing.Size(0, 13);
             this._recentClear.TabIndex = 7;
@@ -201,7 +223,7 @@
             this._recentList.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
             this._recentList.Cursor = System.Windows.Forms.Cursors.Hand;
             this._recentList.ItemHeight = 40;
-            this._recentList.Location = new System.Drawing.Point(8, 243);
+            this._recentList.Location = new System.Drawing.Point(8, 287);
             this._recentList.Name = "_recentList";
             this._recentList.Size = new System.Drawing.Size(264, 168);
             this._recentList.TabIndex = 8;
@@ -223,7 +245,7 @@
             this._recentEmpty.Appearance.Options.UseTextOptions = true;
             this._recentEmpty.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
             this._recentEmpty.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
-            this._recentEmpty.Location = new System.Drawing.Point(14, 266);
+            this._recentEmpty.Location = new System.Drawing.Point(14, 310);
             this._recentEmpty.Name = "_recentEmpty";
             this._recentEmpty.Size = new System.Drawing.Size(252, 13);
             this._recentEmpty.TabIndex = 9;
@@ -447,7 +469,6 @@
             this.CurrentSize.Caption = "Size";
             this.CurrentSize.FieldName = "CurrentSize";
             this.CurrentSize.Name = "CurrentSize";
-            this.CurrentSize.ToolTip = "Of the index the work is at";
             this.CurrentSize.Visible = true;
             this.CurrentSize.VisibleIndex = 4;
             this.CurrentSize.Width = 80;
@@ -459,8 +480,6 @@
             this.Session.Caption = "Session";
             this.Session.FieldName = "SessionId";
             this.Session.Name = "Session";
-            this.Session.ToolTip = "The session the work goes on in and the time of the current operation. Point at a" +
-    " row to see its query";
             this.Session.Visible = true;
             this.Session.VisibleIndex = 5;
             this.Session.Width = 95;
@@ -472,8 +491,6 @@
             this.BlockedBy.Caption = "Blocked By";
             this.BlockedBy.FieldName = "BlockedBy";
             this.BlockedBy.Name = "BlockedBy";
-            this.BlockedBy.ToolTip = "The session that holds the work up and for how long. Point at a row to see both q" +
-    "ueries";
             this.BlockedBy.Visible = true;
             this.BlockedBy.VisibleIndex = 6;
             this.BlockedBy.Width = 111;
@@ -485,8 +502,6 @@
             this.Blocks.Caption = "Blocks";
             this.Blocks.FieldName = "Blocks";
             this.Blocks.Name = "Blocks";
-            this.Blocks.ToolTip = "How many sessions wait for the work and for how long the first of them. Point at " +
-    "a row to see its query";
             this.Blocks.Visible = true;
             this.Blocks.VisibleIndex = 7;
             this.Blocks.Width = 95;
@@ -498,7 +513,6 @@
             this.Elapsed.Caption = "Progress";
             this.Elapsed.FieldName = "Elapsed";
             this.Elapsed.Name = "Elapsed";
-            this.Elapsed.ToolTip = "How long the work takes, the bar: how much of it is done";
             this.Elapsed.Visible = true;
             this.Elapsed.VisibleIndex = 2;
             this.Elapsed.Width = 90;
@@ -510,7 +524,6 @@
             this.TimeLeft.Caption = "Time Left";
             this.TimeLeft.FieldName = "TimeLeft";
             this.TimeLeft.Name = "TimeLeft";
-            this.TimeLeft.ToolTip = "An estimate by the size and the number of the indexes done and of those left";
             this.TimeLeft.Visible = true;
             this.TimeLeft.VisibleIndex = 13;
             this.TimeLeft.Width = 90;
@@ -629,7 +642,8 @@
         private DevExpress.XtraEditors.LabelControl _logoTitle;
         private DevExpress.XtraEditors.LabelControl _logoSubtitle;
         private DevExpress.XtraEditors.SimpleButton _connectButton;
-        private DevExpress.XtraEditors.SimpleButton _settingsButton;
+        private DevExpress.XtraEditors.SimpleButton _databasesButton;
+    private DevExpress.XtraEditors.SimpleButton _settingsButton;
         private DevExpress.XtraEditors.LabelControl _version;
         private DevExpress.XtraEditors.LabelControl _copyright;
         private DevExpress.XtraEditors.LabelControl _gitHub;

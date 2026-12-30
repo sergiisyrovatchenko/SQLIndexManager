@@ -53,6 +53,7 @@
     <Compile Include="Server\Host.cs" />
     <Compile Include="Server\Index.cs" />
     <Compile Include="Server\IndexFixer.cs" />
+    <Compile Include="Server\IndexKey.cs" />
     <Compile Include="Server\IndexRules.cs" />
     <Compile Include="Server\IndexScanner.cs" />
     <Compile Include="Server\Job.cs" />

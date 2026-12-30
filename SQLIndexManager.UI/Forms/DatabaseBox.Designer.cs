@@ -46,9 +46,9 @@
             this.CreateDate = new DevExpress.XtraGrid.Columns.GridColumn();
             this.TotalSize = new DevExpress.XtraGrid.Columns.GridColumn();
             this.DataSize = new DevExpress.XtraGrid.Columns.GridColumn();
-            this.DataFreeSize = new DevExpress.XtraGrid.Columns.GridColumn();
+            this.DataUsedSize = new DevExpress.XtraGrid.Columns.GridColumn();
             this.LogSize = new DevExpress.XtraGrid.Columns.GridColumn();
-            this.LogFreeSize = new DevExpress.XtraGrid.Columns.GridColumn();
+            this.LogUsedSize = new DevExpress.XtraGrid.Columns.GridColumn();
             this.DatabaseBoxlayoutControl1ConvertedLayout = new DevExpress.XtraLayout.LayoutControl();
             this.buttonRefresh = new DevExpress.XtraEditors.SimpleButton();
             this.buttonOK = new DevExpress.XtraEditors.SimpleButton();
@@ -141,9 +141,9 @@
             this.CreateDate,
             this.TotalSize,
             this.DataSize,
-            this.DataFreeSize,
+            this.DataUsedSize,
             this.LogSize,
-            this.LogFreeSize});
+            this.LogUsedSize});
             this.view.FocusRectStyle = DevExpress.XtraGrid.Views.Grid.DrawFocusRectStyle.None;
             gridFormatRule1.Column = this.DataSize;
             gridFormatRule1.ColumnApplyTo = this.DataSize;
@@ -160,9 +160,9 @@
             formatConditionRuleDataBar1.PredefinedName = null;
             formatConditionRuleDataBar1.RightToLeft = DevExpress.Utils.DefaultBoolean.False;
             gridFormatRule1.Rule = formatConditionRuleDataBar1;
-            gridFormatRule2.Column = this.DataFreeSize;
-            gridFormatRule2.ColumnApplyTo = this.DataFreeSize;
-            gridFormatRule2.Name = "DataFreeSize";
+            gridFormatRule2.Column = this.DataUsedSize;
+            gridFormatRule2.ColumnApplyTo = this.DataUsedSize;
+            gridFormatRule2.Name = "DataUsedSize";
             formatConditionRuleDataBar2.AllowNegativeAxis = false;
             formatConditionRuleDataBar2.DrawAxis = false;
             formatConditionRuleDataBar2.MaximumType = DevExpress.XtraEditors.FormatConditionValueType.Number;
@@ -190,9 +190,9 @@
             formatConditionRuleDataBar3.PredefinedName = null;
             formatConditionRuleDataBar3.RightToLeft = DevExpress.Utils.DefaultBoolean.False;
             gridFormatRule3.Rule = formatConditionRuleDataBar3;
-            gridFormatRule4.Column = this.LogFreeSize;
-            gridFormatRule4.ColumnApplyTo = this.LogFreeSize;
-            gridFormatRule4.Name = "LogFreeSize";
+            gridFormatRule4.Column = this.LogUsedSize;
+            gridFormatRule4.ColumnApplyTo = this.LogUsedSize;
+            gridFormatRule4.Name = "LogUsedSize";
             formatConditionRuleDataBar4.AllowNegativeAxis = false;
             formatConditionRuleDataBar4.DrawAxis = false;
             formatConditionRuleDataBar4.MaximumType = DevExpress.XtraEditors.FormatConditionValueType.Number;
@@ -292,67 +292,67 @@
             this.CreateDate.Caption = "Create Date";
             this.CreateDate.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
             this.CreateDate.FieldName = "CreateDate";
-            this.CreateDate.MaxWidth = 95;
-            this.CreateDate.MinWidth = 95;
+            this.CreateDate.MaxWidth = 110;
+            this.CreateDate.MinWidth = 110;
             this.CreateDate.Name = "CreateDate";
             this.CreateDate.Visible = true;
             this.CreateDate.VisibleIndex = 4;
-            this.CreateDate.Width = 95;
+            this.CreateDate.Width = 110;
             // 
             // TotalSize
             // 
             this.TotalSize.Caption = "Total Size";
             this.TotalSize.FieldName = "TotalSize";
-            this.TotalSize.MaxWidth = 100;
-            this.TotalSize.MinWidth = 100;
+            this.TotalSize.MaxWidth = 95;
+            this.TotalSize.MinWidth = 95;
             this.TotalSize.Name = "TotalSize";
             this.TotalSize.Visible = true;
             this.TotalSize.VisibleIndex = 5;
-            this.TotalSize.Width = 100;
+            this.TotalSize.Width = 95;
             // 
             // DataSize
             // 
             this.DataSize.Caption = "Data Size";
             this.DataSize.FieldName = "DataSize";
-            this.DataSize.MaxWidth = 100;
-            this.DataSize.MinWidth = 100;
+            this.DataSize.MaxWidth = 95;
+            this.DataSize.MinWidth = 95;
             this.DataSize.Name = "DataSize";
             this.DataSize.Visible = true;
             this.DataSize.VisibleIndex = 6;
-            this.DataSize.Width = 100;
+            this.DataSize.Width = 95;
             // 
-            // DataFreeSize
+            // DataUsedSize
             // 
-            this.DataFreeSize.Caption = "Free Size";
-            this.DataFreeSize.FieldName = "DataFreeSize";
-            this.DataFreeSize.MaxWidth = 90;
-            this.DataFreeSize.MinWidth = 90;
-            this.DataFreeSize.Name = "DataFreeSize";
-            this.DataFreeSize.Visible = true;
-            this.DataFreeSize.VisibleIndex = 7;
-            this.DataFreeSize.Width = 90;
+            this.DataUsedSize.Caption = "Data Used";
+            this.DataUsedSize.FieldName = "DataUsedSize";
+            this.DataUsedSize.MaxWidth = 95;
+            this.DataUsedSize.MinWidth = 95;
+            this.DataUsedSize.Name = "DataUsedSize";
+            this.DataUsedSize.Visible = true;
+            this.DataUsedSize.VisibleIndex = 7;
+            this.DataUsedSize.Width = 95;
             // 
             // LogSize
             // 
             this.LogSize.Caption = "Log Size";
             this.LogSize.FieldName = "LogSize";
-            this.LogSize.MaxWidth = 100;
-            this.LogSize.MinWidth = 100;
+            this.LogSize.MaxWidth = 95;
+            this.LogSize.MinWidth = 95;
             this.LogSize.Name = "LogSize";
             this.LogSize.Visible = true;
             this.LogSize.VisibleIndex = 8;
-            this.LogSize.Width = 100;
+            this.LogSize.Width = 95;
             // 
-            // LogFreeSize
+            // LogUsedSize
             // 
-            this.LogFreeSize.Caption = "Free Size";
-            this.LogFreeSize.FieldName = "LogFreeSize";
-            this.LogFreeSize.MaxWidth = 90;
-            this.LogFreeSize.MinWidth = 90;
-            this.LogFreeSize.Name = "LogFreeSize";
-            this.LogFreeSize.Visible = true;
-            this.LogFreeSize.VisibleIndex = 9;
-            this.LogFreeSize.Width = 90;
+            this.LogUsedSize.Caption = "Log Used";
+            this.LogUsedSize.FieldName = "LogUsedSize";
+            this.LogUsedSize.MaxWidth = 95;
+            this.LogUsedSize.MinWidth = 95;
+            this.LogUsedSize.Name = "LogUsedSize";
+            this.LogUsedSize.Visible = true;
+            this.LogUsedSize.VisibleIndex = 9;
+            this.LogUsedSize.Width = 95;
             // 
             // DatabaseBoxlayoutControl1ConvertedLayout
             // 
@@ -497,8 +497,8 @@
     private DevExpress.XtraGrid.Columns.GridColumn RecoveryModel;
     private DevExpress.XtraGrid.Columns.GridColumn LogReuseWait;
     private DevExpress.XtraEditors.SearchControl searchControl1;
-    private DevExpress.XtraGrid.Columns.GridColumn LogFreeSize;
-    private DevExpress.XtraGrid.Columns.GridColumn DataFreeSize;
+    private DevExpress.XtraGrid.Columns.GridColumn LogUsedSize;
+    private DevExpress.XtraGrid.Columns.GridColumn DataUsedSize;
     private DevExpress.XtraLayout.LayoutControl DatabaseBoxlayoutControl1ConvertedLayout;
     private DevExpress.XtraLayout.LayoutControlItem searchControl1item;
     private DevExpress.XtraLayout.LayoutControlItem griditem;
