@@ -93,10 +93,13 @@ namespace SQLIndexManager {
         item.ImageOptions.SvgImage = MenuIcons.TryGetValue(id, out SvgImage icon) ? icon : null;
       }
 
-      // Not over the columns the application shows meanwhile, nor for the check box column
-      if (_transient.Any(_ => _.Visible) || (e.HitInfo?.Column != null && !_designer.ContainsKey(e.HitInfo.Column))) return;
+      // Not over the columns the application shows meanwhile, nor for the check box column. By the name: in a grid of the template they are others
+      if (_transient.Any(_ => _.Visible) || (e.HitInfo?.Column != null && !_designer.Keys.Any(_ => _.Name == e.HitInfo.Column.Name))) return;
 
-      e.Menu.Items.Add(RestoreDefaultLayout, Icons.ResetLayout, RestoreDefault, true);
+      e.Menu.Items.Add(RestoreDefaultLayout, Icons.ResetLayout, () => {
+        ((GridView)sender).ActiveFilter.Clear(); // It is of this grid alone
+        RestoreDefault();
+      }, true);
     }
 
     #endregion

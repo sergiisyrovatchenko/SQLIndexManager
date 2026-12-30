@@ -29,7 +29,7 @@ namespace SQLIndexManager {
       view.GridControl.RepositoryItems.AddRange(new RepositoryItem[] { _check, _none });
 
       GridColumn column = new GridColumn { FieldName = FieldName, Name = $"{view.Name}{FieldName}", Caption = " ", UnboundDataType = typeof(bool), ColumnEdit = _check, Width = width, MinWidth = width, MaxWidth = width };
-      column.OptionsColumn.AllowEdit = column.OptionsColumn.AllowSize = column.OptionsColumn.AllowMove = column.OptionsColumn.ShowCaption = false;
+      column.OptionsColumn.AllowEdit = column.OptionsColumn.AllowSize = column.OptionsColumn.AllowMove = column.OptionsColumn.ShowCaption = column.OptionsColumn.AllowShowHide = column.OptionsColumn.ShowInCustomizationForm = false;
       column.OptionsColumn.AllowSort = column.OptionsColumn.Printable = DefaultBoolean.False;
       column.OptionsFilter.AllowFilter = column.OptionsFilter.AllowAutoFilter = false;
       view.Columns.Insert(0, column);

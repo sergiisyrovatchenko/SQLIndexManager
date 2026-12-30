@@ -242,7 +242,6 @@
             this.viewObjects.OptionsDetail.ShowDetailTabs = true;
             this.viewObjects.OptionsDetail.SmartDetailExpandButtonMode = DevExpress.XtraGrid.Views.Grid.DetailExpandButtonMode.AlwaysEnabled;
             this.viewObjects.OptionsFind.AllowFindPanel = false;
-            this.viewObjects.OptionsMenu.EnableColumnMenu = false;
             this.viewObjects.OptionsSelection.EnableAppearanceFocusedRow = false;
             this.viewObjects.OptionsSelection.EnableAppearanceHideSelection = false;
             this.viewObjects.OptionsView.ColumnAutoWidth = false;
@@ -308,7 +307,6 @@
             this.viewIndexes.OptionsDetail.ShowDetailTabs = true;
             this.viewIndexes.OptionsDetail.SmartDetailExpandButtonMode = DevExpress.XtraGrid.Views.Grid.DetailExpandButtonMode.AlwaysEnabled;
             this.viewIndexes.OptionsFind.AllowFindPanel = false;
-            this.viewIndexes.OptionsMenu.EnableColumnMenu = false;
             this.viewIndexes.OptionsSelection.EnableAppearanceFocusedRow = false;
             this.viewIndexes.OptionsSelection.EnableAppearanceHideSelection = false;
             this.viewIndexes.OptionsView.ColumnAutoWidth = false;
@@ -369,7 +367,6 @@
             this.viewObjectIndexes.OptionsCustomization.AllowFilter = false;
             this.viewObjectIndexes.OptionsDetail.EnableMasterViewMode = false;
             this.viewObjectIndexes.OptionsFind.AllowFindPanel = false;
-            this.viewObjectIndexes.OptionsMenu.EnableColumnMenu = false;
             this.viewObjectIndexes.OptionsSelection.EnableAppearanceFocusedRow = false;
             this.viewObjectIndexes.OptionsSelection.EnableAppearanceHideSelection = false;
             this.viewObjectIndexes.OptionsView.ColumnAutoWidth = false;
@@ -404,7 +401,6 @@
             this.viewColumns.OptionsCustomization.AllowFilter = false;
             this.viewColumns.OptionsDetail.EnableMasterViewMode = false;
             this.viewColumns.OptionsFind.AllowFindPanel = false;
-            this.viewColumns.OptionsMenu.EnableColumnMenu = false;
             this.viewColumns.OptionsSelection.EnableAppearanceFocusedRow = false;
             this.viewColumns.OptionsSelection.EnableAppearanceHideSelection = false;
             this.viewColumns.OptionsView.ColumnAutoWidth = false;
@@ -441,7 +437,6 @@
             this.viewPartitions.OptionsCustomization.AllowFilter = false;
             this.viewPartitions.OptionsDetail.EnableMasterViewMode = false;
             this.viewPartitions.OptionsFind.AllowFindPanel = false;
-            this.viewPartitions.OptionsMenu.EnableColumnMenu = false;
             this.viewPartitions.OptionsSelection.EnableAppearanceFocusedRow = false;
             this.viewPartitions.OptionsSelection.EnableAppearanceHideSelection = false;
             this.viewPartitions.OptionsView.ColumnAutoWidth = false;
@@ -482,7 +477,6 @@
             this.viewFiles.OptionsCustomization.AllowFilter = false;
             this.viewFiles.OptionsDetail.EnableMasterViewMode = false;
             this.viewFiles.OptionsFind.AllowFindPanel = false;
-            this.viewFiles.OptionsMenu.EnableColumnMenu = false;
             this.viewFiles.OptionsSelection.EnableAppearanceFocusedRow = false;
             this.viewFiles.OptionsSelection.EnableAppearanceHideSelection = false;
             this.viewFiles.OptionsView.ColumnAutoWidth = false;

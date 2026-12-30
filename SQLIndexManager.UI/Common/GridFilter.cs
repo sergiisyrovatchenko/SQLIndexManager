@@ -25,7 +25,6 @@ namespace SQLIndexManager {
       ApplyRow(view, row);
       view.OptionsCustomization.AllowFilter = true;
       view.OptionsView.ShowAutoFilterRow = true;
-      view.OptionsFilter.AllowFilterEditor = false;
 
       foreach (GridColumn column in view.Columns) {
         Type type = TypeOf(column, row);

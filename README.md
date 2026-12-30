@@ -10,6 +10,7 @@ You can download .zip file with the latest build of the master branch from [Rele
 
 ## Key Features
 
+* Dive deep into your databases, tables and indexes
 * Incredibly fast describe scan of multiple databases
 * Maintenance of several servers at once, each in its own tab
 * Advice on rebuilding or reorganizing with configurable thresholds
@@ -22,8 +23,8 @@ You can download .zip file with the latest build of the master branch from [Rele
 * Missing indexes with ready-to-run scripts
 * Detect unused, duplicate and overlapping indexes
 * Filters by schema, table, index type and size
-* Support for all editions of SQL Server 2008+ and Azure SQL
-* DevExpress-based UI with a customizable layout
+* Support for all editions of SQL Server 2008 R2 through 2025 and Azure SQL
+* DevExpress-based UI with a fully customizable layout
 
 ## Screenshots
 

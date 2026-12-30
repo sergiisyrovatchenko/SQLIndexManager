@@ -27,7 +27,7 @@ namespace SQLIndexManager {
     private const int BatchSize = 24;
 
     private readonly RecentHost _host;
-    private readonly GridLayout _layout;
+    private readonly List<GridLayout> _layouts = new List<GridLayout>();
     private readonly IconEdits _iconEdits;
 
     private Job _job;
@@ -59,8 +59,8 @@ namespace SQLIndexManager {
       }
       GridFilter.Apply(viewObjects, typeof(DatabaseObject));
       GridFilter.Apply(viewIndexes, typeof(DatabaseIndex));
-      new ChosenColumn(viewObjects, 50, StateOf, Choose);
-      new ChosenColumn(viewIndexes, 50, StateOf, Choose);
+      new ChosenColumn(viewObjects, 31, StateOf, Choose);
+      new ChosenColumn(viewIndexes, 31, StateOf, Choose);
       new ChosenColumn(viewObjectIndexes, 35, StateOf, Choose);
       new ChosenColumn(viewPartitions, 35, StateOf, Choose);
       Chosen.Changed += OnChosenChanged;
@@ -69,12 +69,17 @@ namespace SQLIndexManager {
       BarColors.ApplyStorage(viewObjectIndexes, true);
       _fade.Tick += OnFadeTick;
       _spin.Tick += OnSpinTick;
-      _layout = new GridLayout(view, "grid.databases", Settings.Store);
+      _layouts.Add(new GridLayout(view, "grid.databases", Settings.Store));
+      foreach ((DetailGridView part, string key) in new[] { (viewObjects, "objects"), (viewIndexes, "indexes"), (viewFiles, "files"), (viewObjectIndexes, "table.indexes"), (viewPartitions, "partitions"), (viewColumns, "columns") }) {
+        part.PopupMenuShowing += OnRowMenu;
+        part.OptionsMenu.ShowAutoFilterRowItem = false;
+        _layouts.Add(new GridLayout(part, $"grid.databases.{key}", Settings.Store));
+      }
     }
 
     private void Release() {
       Stop();
-      _layout?.Flush();
+      _layouts.ForEach(_ => _.Flush());
       StateChanged = null;
       _fade.Dispose();
       _spin.Dispose();
@@ -574,6 +579,17 @@ namespace SQLIndexManager {
       view.SetMasterRowExpandedEx(handle, Enumerable.Range(0, view.GetRelationCount(handle)).First(_ => view.GetRelationName(handle, _) == tab), true);
       if (view.GetVisibleDetailView(handle) is DetailGridView open)
         grid.FocusedView = open;
+    }
+
+    // Of a cell. The filter only where the grid has one
+    private void OnRowMenu(object sender, PopupMenuShowingEventArgs e) {
+      GridView part = (GridView)sender;
+      GridHitInfo hit = e.HitInfo;
+      if (e.MenuType != GridMenuType.Row || !hit.InRowCell || !part.IsDataRow(hit.RowHandle) || hit.Column.FieldName == ChosenColumn.FieldName) return;
+
+      e.Menu.Items.Add("Copy Value", Icons.TextBlock, () => Dialogs.Copy(FindForm(), part.GetRowCellDisplayText(hit.RowHandle, hit.Column).Trim()));
+      if (part.OptionsCustomization.AllowFilter)
+        e.Menu.Items.Add("Filter Value", Icons.Filter, () => GridFilter.ByValue(part, hit.Column, hit.RowHandle));
     }
 
     // A double click or Enter opens the row or closes it. The button of the row does so by itself

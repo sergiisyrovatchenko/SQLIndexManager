@@ -46,7 +46,8 @@ namespace SQLIndexManager.AutoTests {
       Settings.Options = new Options();
       Settings.Hosts.Clear();
       Settings.Hosts.Add(new RecentHost { Server = "TEST" });
-      Settings.Store.Set("grid.indexes", "");
+      foreach (string grid in new[] { "indexes", "databases", "databases.objects", "databases.indexes", "databases.files", "databases.table.indexes", "databases.partitions", "databases.columns" })
+        Settings.Store.Set($"grid.{grid}", "");
       Settings.Store.Set("win.state", "Normal");
       Settings.Store.Set("win.bounds", "0,0,1200,700");
     }

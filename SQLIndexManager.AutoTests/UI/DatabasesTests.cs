@@ -354,6 +354,83 @@ namespace SQLIndexManager.AutoTests.UI {
         Assert.AreEqual(pages.FormatPages(), GridFilter.PagesOf(pages.FormatPages()).Value.FormatPages());
     }
 
+    // The menus of the grids opened from the rows, as of the others; their columns are common to all the databases and kept
+    [TestMethod]
+    public void TheGridsOfARow_HaveTheirMenus() => Probe.OnStaThread(() => {
+      DatabaseRow Read(int id, string name) {
+        DatabaseRow row = Row(id, name, 20 - id);
+        row.SetObjects(new[] { Table(1, 20, 1), Table(2, 10, 2) }, new[] { IndexOf(1, 1, "CLUSTERED", 10) });
+        return row;
+      }
+      DetailGridView Open(DetailGridView from, int at, int relation) {
+        from.SetMasterRowExpandedEx(at, relation, true);
+        Application.DoEvents();
+        return (DetailGridView)from.GetVisibleDetailView(at);
+      }
+      string Layout(GridView part) => string.Join(" ", part.VisibleColumns.Select(_ => $"{_.FieldName}:{_.Width}")) + "|" + string.Join(" ", part.SortInfo.Cast<DevExpress.XtraGrid.Columns.GridColumnSortInfo>().Select(_ => $"{_.Column.FieldName} {_.SortOrder}"));
+      string Items(DXPopupMenu menu) => string.Join("|", menu.Items.Cast<DXMenuItem>().Where(_ => _.Visible).Select(_ => $"{(_.BeginGroup ? "- " : "")}{_.Caption}: {GridLayoutTests.Icon(_)}"));
+      DXPopupMenu Header(GridView part, string field) {
+        DevExpress.XtraGrid.Menu.GridViewColumnMenu menu = new DevExpress.XtraGrid.Menu.GridViewColumnMenu(part);
+        menu.Init(part.Columns[field]);
+        Probe.Call(part, "RaisePopupMenuShowing", new PopupMenuShowingEventArgs(GridMenuType.Column, menu, new GridHitInfo { Column = part.Columns[field] }, true));
+        return menu;
+      }
+      void Press(DXPopupMenu menu, string caption) {
+        menu.Items.Cast<DXMenuItem>().Single(_ => _.Caption == caption).GenerateClickEvent();
+        Application.DoEvents();
+      }
+
+      string before = null, changed = null;
+      Probe.WithWindow(form => {
+        DatabasesView tab = form.OpenDatabases(Probe.Server("A"));
+        DetailGridView view = (DetailGridView)tab.Grid.MainView;
+        Probe.Call(tab, "ShowDatabases", new List<DatabaseRow> { Read(5, "Sales"), Read(6, "HR") });
+        DetailGridView first = Open(view, 0, 0), second = Open(view, 1, 0);
+        const string common = "Sort Ascending: SortAscending|Sort Descending: SortDescending|- Hide This Column: HideColumn|Column Chooser: ColumnChooser|";
+        Assert.AreEqual(common + "- Filter Editor...: Filter|- Restore Default Layout: ResetLayout", Items(Header(first, "ObjectName")));
+        Assert.AreEqual(common + "- Restore Default Layout: ResetLayout", Items(Header(Open(view, 0, 2), "FileName")), "no filter there");
+        first = Open(view, 0, 0);
+        foreach ((int relation, string field) in new[] { (0, "IndexName"), (1, "ColumnName") })
+          StringAssert.EndsWith(Items(Header(Open(first, 0, relation), field)), "|- Restore Default Layout: ResetLayout", field);
+        first.CollapseAllDetails();
+
+        before = Layout(first);
+        StringAssert.StartsWith(before, "Chosen:");
+        Press(Header(first, "Size"), "Hide This Column");
+        Press(Header(first, "ObjectName"), "Sort Descending");
+        first.Columns["ObjectName"].Width = 333;
+        first.Columns["TotalRows"].VisibleIndex = 1;
+        first.SetRowCellValue(GridControl.AutoFilterRowHandle, "ObjectName", "2");
+        Application.DoEvents();
+        changed = Layout(first);
+        Assert.IsTrue(!changed.Contains(" Size:") && changed.Contains("ObjectName:333") && changed.EndsWith("|ObjectName Descending"), changed);
+        Assert.AreEqual(changed, Layout(second), "of the other database too");
+        Press(Header(second, "ObjectName"), "Restore Default Layout");
+        Assert.AreEqual($"{before} {before}", $"{Layout(first)} {Layout(second)}");
+        Assert.AreEqual("1 2", $"{first.DataRowCount} {second.DataRowCount}", "the filter is of one alone");
+
+        // Of a cell: its text as it is shown
+        DevExpress.XtraGrid.Menu.GridViewMenu menu = new DevExpress.XtraGrid.Menu.GridViewMenu(second);
+        Rectangle cell = ((GridViewInfo)second.GetViewInfo()).GetGridCellInfo(0, second.Columns["ObjectName"]).Bounds;
+        Probe.Call(second, "RaisePopupMenuShowing", new PopupMenuShowingEventArgs(GridMenuType.Row, menu, second.CalcHitInfo(new Point(cell.X + 5, cell.Y + 5)), true));
+        Assert.AreEqual("Copy Value: TextBlock|Filter Value: Filter", Items(menu));
+        Press(menu, "Filter Value");
+        Assert.AreEqual("1 T1", $"{second.DataRowCount} {second.GetRowCellValue(0, "ObjectName")}");
+
+        first.Columns["ObjectName"].Width = 222;
+        first.Columns["Size"].Visible = false;
+        Application.DoEvents();
+      });
+
+      // The next start
+      Probe.WithWindow(form => {
+        DatabasesView tab = form.OpenDatabases(Probe.Server("A"));
+        Probe.Call(tab, "ShowDatabases", new List<DatabaseRow> { Read(5, "Sales") });
+        string kept = Layout(Open((DetailGridView)tab.Grid.MainView, 0, 0));
+        Assert.IsTrue(kept.Contains("ObjectName:222") && !kept.Contains(" Size:") && kept.StartsWith("Chosen:"), kept);
+      });
+    });
+
     // Each once wherever it is chosen. A table is chosen when all that can be is, an index when all its partitions are
     [TestMethod]
     public void WhatIsChosen_IsOneList() {
