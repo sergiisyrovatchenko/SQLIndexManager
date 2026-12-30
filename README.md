@@ -117,6 +117,13 @@ $job.Fix($indexes)       # Maintenance
 * DevExpress license key in `%AppData%\DevExpress\DevExpress_License.txt`, without it the app is built as a trial
 * Run `DevExpress.NGen.cmd` once as administrator to make the application start faster
 
+## Upgrading from 1.0.x
+
+The settings format has changed. To keep your connections, saved passwords and options:
+
+* Put `ConvertSettings.ps1` next to your old `SQLIndexManager.cfg`
+* Copy the created `SQLIndexManager.UI.settings` to the folder of the new version
+
 ## Future plans
 
 * Index build progress in percent, estimated from the live execution plan
